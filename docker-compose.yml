@@ -1,4 +1,4 @@
-# smile.akma.work 배포용 (Hostinger VPS Docker Manager)
+# slime.akma.work 배포용 (Hostinger VPS Docker Manager)
 # - fetcher: GitHub의 index.html을 60초마다 내려받아 공유 볼륨에 저장
 # - web:     Caddy가 127.0.0.1:8080 에서 정적 서비스 (HTTPS/도메인은 서버의 기존 웹서버가 담당)
 services:
@@ -20,7 +20,7 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8080:80"   # 서버의 기존 웹서버(80/443)가 smile.akma.work 를 이 포트로 프록시
+      - "127.0.0.1:8080:80"   # 서버의 기존 웹서버(80/443)가 slime.akma.work 를 이 포트로 프록시
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
