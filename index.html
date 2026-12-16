@@ -101,10 +101,15 @@ body.touch #touch{display:block}
 #qbox .q span:first-child{overflow:hidden;text-overflow:ellipsis}
 #qbox .q.done{color:#9dff9d}
 #qbox .bf{color:#ffe98a}
-#interact{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);display:none;pointer-events:auto;margin:0;font-size:18px;padding:9px 20px;z-index:3}
-#interact.show{display:block}
 #gold{color:#ffe36e}
-#bagBtn{position:absolute;left:104px;bottom:10px;pointer-events:auto;font-size:20px;padding:4px 9px;cursor:pointer}
+#bagBtn,#shopBtn{position:absolute;bottom:10px;pointer-events:auto;font-size:20px;padding:4px 9px;cursor:pointer}
+#bagBtn{left:104px}#shopBtn{left:150px}
+#qslots{display:flex;gap:6px;margin-left:8px;padding-left:10px;border-left:2px solid rgba(255,255,255,.3)}
+.qslot{width:50px;padding:4px 2px 3px;text-align:center;font-size:10px;border-radius:12px;background:rgba(18,28,38,.6);border:2px solid rgba(255,153,187,.45);cursor:pointer;position:relative;line-height:1.15}
+.qslot .qi{font-size:22px;line-height:26px}.qslot .qn{font-size:11px;color:#ffe98a}
+.qslot .k{position:absolute;left:-2px;top:-4px;font-size:10px;background:#000a;border-radius:5px;padding:0 4px}
+.qslot.empty{opacity:.45}.qslot:active{transform:scale(.94)}
+.eic{white-space:nowrap;font-size:12px!important;font-weight:700;background:rgba(0,0,0,.38);border-radius:8px;padding:0 6px;line-height:17px}
 .mod .card{width:min(520px,94vw);max-height:92vh;overflow:auto;padding:16px 18px}
 .mod h1{font-size:28px!important;margin:0}
 .mhead{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-16px;margin:-16px -18px 6px;padding:12px 18px 6px;background:rgba(22,34,46,.97);z-index:2;border-radius:12px 12px 0 0}
@@ -138,10 +143,10 @@ body.touch #touch{display:block}
 /* ===== 모바일(터치) 인터페이스: 작게 + 정리 ===== */
 body.touch #lcol{left:6px;top:6px;width:min(158px,42vw)}
 body.touch #qbox{padding:4px 7px 5px;font-size:10.5px;line-height:1.3;border-radius:9px;opacity:.92}body.touch #qbox .qh{font-size:9.5px}
-body.touch #interact{bottom:178px;font-size:14px;padding:6px 12px}
-@media (max-height:460px){body.touch #interact{bottom:62px}}
-body.touch #tP{display:flex!important}
-body.touch #bagBtn{position:absolute;left:auto;bottom:auto;right:88px;top:calc(min(88px,22vw) + 16px);width:34px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;font-size:16px;border-radius:50%;opacity:.85}
+body.touch #bagBtn,body.touch #shopBtn{position:absolute;left:auto;bottom:auto;top:calc(min(88px,22vw) + 16px);width:34px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;font-size:16px;border-radius:50%;opacity:.85}
+body.touch #bagBtn{right:88px}body.touch #shopBtn{right:128px}
+body.touch #qslots{margin-left:5px;padding-left:6px;gap:4px}body.touch .qslot{width:38px;padding:2px 1px;border-radius:10px}body.touch .qslot .qi{font-size:18px;line-height:22px}body.touch .qslot .qn{font-size:10px}
+body.touch .eic{font-size:10px!important;line-height:14px;padding:0 4px}
 body.touch #tl{padding:5px 8px 6px;font-size:12px;line-height:1.25;pointer-events:auto;border-radius:10px;opacity:.92}
 body.touch #hpbar{height:10px}body.touch #hptxt{font-size:11px;min-width:34px}
 body.touch #frow{margin-top:2px;font-size:12px}
@@ -200,12 +205,11 @@ body.touch .ft{font-size:15px}
   <div id="toast"></div>
   <div id="flashB"></div><div id="flashR"></div>
   <div id="snd" class="panel">🔊</div><div id="menuBtn" class="panel">☰</div><div id="bagBtn" class="panel">🎒</div>
-  <button class="btn" id="interact">🏪 상점 열기 (F)</button>
+  <div id="shopBtn" class="panel">🏪</div>
 </div>
 <div id="touch">
   <div id="joy"><i></i></div>
   <div class="tb" id="tA">공격</div><div class="tb" id="tJ">점프</div><div class="tb" id="tD">▼</div>
-  <div class="tb" id="tP" style="right:20px;bottom:156px;width:40px;height:40px;font-size:18px;background:rgba(255,120,160,.35);display:none">🧪</div>
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
@@ -570,7 +574,7 @@ function genSpecs(cx,cz){
   const sites=[['water',SITES.water,1],['forest',SITES.forest,1],['fire',SITES.fire,1]];for(const t of ['water','forest','fire'])SITES2[t].forEach((st,i)=>sites.push([t,st,i+2]));
   const nearSite=(x,z,r)=>sites.some(([,s])=>Math.hypot(x-s.x,z-s.z)<r);
   const ok=(x,z)=>{if(!inC(x,z)||gWet(x,z)||gH(x,z)<=WL||occ.has(K(x,z)))return false;if(Math.hypot(x,z)<7)return false;
-    if(Math.hypot(x-SHOP.x,z-SHOP.z)<4.5)return false;if(L&&Math.hypot(x-L.x,z-L.z)<9)return false;if(NK&&Math.hypot(x-NK.x,z-NK.z)<5)return false;if(nearSite(x,z,3))return false;
+if(L&&Math.hypot(x-L.x,z-L.z)<9)return false;if(NK&&Math.hypot(x-NK.x,z-NK.z)<5)return false;if(nearSite(x,z,3))return false;
     for(const c of reg.camps)if(Math.hypot(x-c.x,z-c.z)<2.5)return false;return true;};
   const rcell=()=>[x0+Math.floor(R()*CS),z0+Math.floor(R()*CS)];
   // 보스 소굴: 울타리(불로 태워야 통과) + 보스 + 보상
@@ -668,7 +672,7 @@ function resetWorld(){
   for(const e of enemies)removeEnemy(e);enemies.length=0;
   for(const f of fires)scene.remove(f.g);fires.length=0;
   for(const p of projs)scene.remove(p.m);projs.length=0;
-  OBm.clear();placeShopCol();lastPC='';needList=[];
+  OBm.clear();lastPC='';needList=[];
 }
 
 
@@ -1182,6 +1186,7 @@ addEventListener('keydown',e=>{
   if(!started||paused&&e.code!=='Escape'&&e.code!=='KeyP')return;
   if(e.code==='Digit1')changeForm('basic');else if(e.code==='Digit2')changeForm('fire');else if(e.code==='Digit3')changeForm('water');else if(e.code==='Digit4')changeForm('forest');
   else if(e.code==='KeyM')toggleMute();
+  else if(e.code==='Digit5')useQs(0);else if(e.code==='Digit6')useQs(1);else if(e.code==='Digit7')useQs(2);
   else if(e.code==='KeyB'){bagTab=1;openModal('bag');}else if(e.code==='KeyF')openShop();else if(e.code==='KeyR')quickHeal();
   else if(e.code==='Escape'||e.code==='KeyP')toggleMenu();});
 addEventListener('keyup',e=>{keys[e.code]=false;});
@@ -1243,7 +1248,7 @@ function showWin(){$('winStat').textContent='레벨 '+P.level+' · 모은 젤리
 /* ===================== 저장 / 불러오기 ===================== */
 const SAVE_KEY='slime-adventure-save-v2';
 let lastSaved=0;
-function makeSave(){return {v:2,t:Date.now(),P:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,hp:P.hp,maxHp:P.maxHp,form:P.form,unlocked:P.unlocked,jelly:P.jelly,bosses:P.bosses,kills:P.kills,level:P.level,xp:P.xp,won:P.won,midCleared:P.midCleared,essLv:P.essLv,gold:P.gold,bag:P.bag,upg:P.upg,buffs:P.buffs,quests:P.quests,qNext:P.qNext,qDone:P.qDone},
+function makeSave(){return {v:2,t:Date.now(),P:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,hp:P.hp,maxHp:P.maxHp,form:P.form,unlocked:P.unlocked,jelly:P.jelly,bosses:P.bosses,kills:P.kills,level:P.level,xp:P.xp,won:P.won,midCleared:P.midCleared,essLv:P.essLv,qs:P.qs,gold:P.gold,bag:P.bag,upg:P.upg,buffs:P.buffs,quests:P.quests,qNext:P.qNext,qDone:P.qDone},
   deltas,defeated:[...defeated],explored:[...explored]};}
 const AUTH_KEY='slime-auth';
 let acct=null,curSlot=0,cloudInfo=null,cloudBusy=false;   // acct={token,id,nick}; curSlot 0=게스트(브라우저 저장), 1~3=계정 슬롯
@@ -1277,7 +1282,7 @@ function applySave(s){
   const p=s.P;Object.assign(P,{hp:p.hp,maxHp:p.maxHp,form:p.form||'basic',level:p.level||1,xp:p.xp||0,jelly:p.jelly||0,bosses:p.bosses||0,kills:p.kills||0,won:!!p.won,yaw:p.yaw||0});
   P.unlocked=Object.assign({basic:true,fire:false,water:false,forest:false},p.unlocked);
   P.essLv=Object.assign({fire:0,water:0,forest:0},p.essLv);for(const t of ['fire','water','forest'])if(P.unlocked[t]&&!P.essLv[t])P.essLv[t]=1;
-  P.gold=p.gold||0;P.bag=Object.assign({apple:0,potS:0,potL:0,atk:0,def:0},p.bag);P.upg=Object.assign({fang:0,shell:0,boots:0},p.upg);P.buffs=Object.assign({atk:0,def:0},p.buffs);
+  P.qs=Array.isArray(p.qs)?p.qs.slice(0,3):['apple','potS','potL'];while(P.qs.length<3)P.qs.push(null);P.gold=p.gold||0;P.bag=Object.assign({apple:0,potS:0,potL:0,atk:0,def:0},p.bag);P.upg=Object.assign({fang:0,shell:0,boots:0},p.upg);P.buffs=Object.assign({atk:0,def:0},p.buffs);
   P.quests=Array.isArray(p.quests)?p.quests:[];P.qNext=p.qNext||0;P.qDone=p.qDone||0;fillQuests();refreshAll();
   cancelMid();P.midCleared=p.midCleared!==undefined?p.midCleared:Math.floor((p.level||1)/5)*5;
   P.x=p.x;P.z=p.z;P.vy=0;P.kx=P.kz=0;P.atk=null;P.dead=false;P.invuln=2;
@@ -1321,8 +1326,8 @@ $('mNew').addEventListener('click',()=>{const now=Date.now();if(now-newArm>3500)
   newArm=0;$('mNew').textContent='새 게임';newGame();toggleMenu(false);toast('새 모험을 시작해요!');});
 
 /* ===================== 돈 / 퀘스트 / 가방 / 상점 ===================== */
-Object.assign(P,{gold:0,bag:{apple:0,potS:0,potL:0,atk:0,def:0},upg:{fang:0,shell:0,boots:0},buffs:{atk:0,def:0},quests:[],qNext:0,qDone:0});
-function resetEcon(){Object.assign(P,{gold:0,bag:{apple:0,potS:0,potL:0,atk:0,def:0},upg:{fang:0,shell:0,boots:0},buffs:{atk:0,def:0},quests:[],qNext:0,qDone:0});fillQuests();}
+Object.assign(P,{qs:['apple','potS','potL'],gold:0,bag:{apple:0,potS:0,potL:0,atk:0,def:0},upg:{fang:0,shell:0,boots:0},buffs:{atk:0,def:0},quests:[],qNext:0,qDone:0});
+function resetEcon(){Object.assign(P,{qs:['apple','potS','potL'],gold:0,bag:{apple:0,potS:0,potL:0,atk:0,def:0},upg:{fang:0,shell:0,boots:0},buffs:{atk:0,def:0},quests:[],qNext:0,qDone:0});fillQuests();}
 const GOLD_BASE=[3,9,55];
 function dropGold(x,z,y,total,n){total=Math.max(1,Math.round(total));n=Math.min(n,total);const v=Math.floor(total/n);let rest=total-v*n;
   for(let k=0;k<n;k++){const a=Math.random()*6.28,r=rand(.3,1.2);addItem('coin',x+Math.cos(a)*r,z+Math.sin(a)*r,y,undefined,undefined,v+(k===0?rest:0));}}
@@ -1345,6 +1350,12 @@ function useItem(k,quiet){
   if(!(P.bag[k]>0))return false;
   if((k==='apple'||k==='potS'||k==='potL')&&P.hp>=P.maxHp){if(!quiet)toast('체력이 이미 가득해요',1.5);return false;}
   P.bag[k]--;const m=IT[k].use();sfx('pick');toast(m,2);refreshAll();return true;}
+function renderQs(){const el=$('qslots');if(!el)return;
+  el.innerHTML=P.qs.map((k,i)=>{const n=k?(P.bag[k]||0):0;return `<div class="qslot${n?'':' empty'}" data-i="${i}"><span class="k">${5+i}</span><div class="qi">${k?IT[k].ic:'＋'}</div><div class="qn">${k?'×'+n:'비어있음'}</div></div>`;}).join('');}
+function useQs(i){if(!started||P.dead||paused)return;const k=P.qs[i];if(!k){toast('가방(B)에서 퀵슬롯에 아이템을 등록하세요',2.2);return;}
+  if(!(P.bag[k]>0)){toast(IT[k].ic+' '+IT[k].n+'이(가) 없어요 (상점에서 구매)',1.8);return;}useItem(k);}
+{const q=document.createElement('div');q.id='qslots';$('forms').appendChild(q);
+ q.addEventListener('pointerdown',e=>{const d=e.target.closest('.qslot');if(!d)return;e.preventDefault();e.stopPropagation();useQs(+d.dataset.i);});}
 function quickHeal(){if(P.dead||!started||paused)return;for(const k of ['apple','potS','potL'])if(P.bag[k]>0&&P.hp<P.maxHp){useItem(k);return;}
   toast(P.hp>=P.maxHp?'체력이 이미 가득해요':'회복 아이템이 없어요 (상점에서 구매)',1.8);}
 // --- 퀘스트 ---
@@ -1392,24 +1403,10 @@ function refreshQBox(){
   const el=$('qbox');if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}
 }
 function refreshAll(){$('gold').textContent='💰 '+P.gold;refreshQBox();if(modal==='bag')renderBag();if(modal==='shop')renderShop();
-  const tp=$('tP');if(tp)tp.textContent='🧪'+((P.bag.apple||0)+(P.bag.potS||0)+(P.bag.potL||0)||'');}
-// --- 상인 NPC ---
-const SHOP=findDry(8,-6,6);
-const shopG=(()=>{const g=new THREE.Group(),M=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0});
-  const add=(w,h,d,c,x,y,z,e)=>{const m=new THREE.Mesh(boxG(w,h,d),M(c,e));m.position.set(x,y,z);g.add(m);return m;};
-  add(2.2,.9,.8,0x8a5a2b,0,.45,.65);add(2.3,.1,.9,0xc98a4a,0,.95,.65);
-  add(.12,2.4,.12,0x6b4a2b,-1.05,1.2,.95);add(.12,2.4,.12,0x6b4a2b,1.05,1.2,.95);
-  for(let i=0;i<6;i++)add(.38,.14,1.5,i%2?0xffffff:0xe53935,-.95+i*.38,2.45,.65);
-  add(.55,.9,.4,0x3b6fd8,0,.55,-.1);add(.42,.42,.42,0xffd6a8,0,1.22,-.1);add(.1,.1,.02,0x222222,-.1,1.26,.12);add(.1,.1,.02,0x222222,.1,1.26,.12);
-  add(.62,.12,.62,0x7a3ab8,0,1.5,-.1);add(.34,.26,.34,0x7a3ab8,0,1.68,-.1);
-  add(.3,.3,.3,0xffd23a,-.6,1.15,.65,0x553300);add(.3,.3,.3,0xe53935,.0,1.15,.65,0x330000);add(.26,.26,.26,0x5ff2ff,.6,1.15,.65,0x0a4a55);
-  g.position.set(SHOP.x+.5,gH(SHOP.x,SHOP.z),SHOP.z+.5);g.rotation.y=Math.atan2(-SHOP.x,-SHOP.z);scene.add(g);return g;})();
-function placeShopCol(){const h=gH(SHOP.x,SHOP.z);for(const [dx,dz] of [[0,0]])OBm.set(kk(SHOP.x+dx,SHOP.z+dz),{tree:true,top:h+2,dead:false,solid:true});}
-placeShopCol();
-const shopTag=document.createElement('div');shopTag.className='btag';shopTag.textContent='🏪 상점';shopTag.style.fontSize='14px';
+  renderQs();}
 // --- 모달 (가방 / 상점) ---
 let modal=null,bagTab=1,shopTab=1;
-function openModal(name){if(!started||P.dead)return;if(paused&&!modal)return;modal=name;paused=true;$('interact').classList.remove('show');
+function openModal(name){if(!started||P.dead)return;if(paused&&!modal)return;modal=name;paused=true;
   $('bagM').classList.toggle('show',name==='bag');$('shopM').classList.toggle('show',name==='shop');
   if(name==='bag')renderBag();else renderShop();}
 function closeModal(){if(!modal)return;modal=null;paused=false;$('bagM').classList.remove('show');$('shopM').classList.remove('show');canvas.focus();}
@@ -1418,7 +1415,7 @@ function statLines(){const dm=Math.round((dmgMul()-1)*100);
 function renderBag(){
   $('bTab1').classList.toggle('on',bagTab===1);$('bTab2').classList.toggle('on',bagTab===2);let h='';
   if(bagTab===1){h+=statLines();
-    for(const k of ITEM_ORDER){const n=P.bag[k]||0;h+=`<div class="irow${n?'':' dim'}"><div class="ic">${IT[k].ic}</div><div class="tx"><b>${IT[k].n}</b> ×${n}<small>${IT[k].d}</small></div><button class="btn blue" data-use="${k}" ${n?'':'disabled'}>사용</button></div>`;}
+    for(const k of ITEM_ORDER){const n=P.bag[k]||0;h+=`<div class="irow${n?'':' dim'}"><div class="ic">${IT[k].ic}</div><div class="tx"><b>${IT[k].n}</b> ×${n}<small>${IT[k].d}</small><small>퀵슬롯: ${[0,1,2].map(i=>`<button class="btn ${P.qs[i]===k?'':'gray'}" style="padding:1px 9px;margin:0 2px;font-size:12px" data-qs="${k}:${i}">${5+i}</button>`).join('')}</small></div><button class="btn blue" data-use="${k}" ${n?'':'disabled'}>사용</button></div>`;}
     h+='<div class="sub" style="margin-top:8px">🛠 장비 강화 <span style="opacity:.7">(상점에서 구매)</span></div>';
     for(const k in UPG){const u=UPG[k],l=P.upg[k];h+=`<div class="irow"><div class="ic">${u.ic}</div><div class="tx"><b>${u.n}</b> Lv.${l}/${u.max}<small>${u.d}</small></div></div>`;}
     if(P.buffs.atk>0||P.buffs.def>0)h+=`<div class="sub">효과 중: ${P.buffs.atk>0?'⚔️ 공격 부스터 '+Math.ceil(P.buffs.atk)+'초 ':''}${P.buffs.def>0?'🛡️ 방어 부적 '+Math.ceil(P.buffs.def)+'초':''}</div>`;
@@ -1441,7 +1438,8 @@ function renderShop(){
     for(const k of ITEM_ORDER){const n=P.bag[k]||0;h+=`<div class="irow${n?'':' dim'}"><div class="ic">${IT[k].ic}</div><div class="tx"><b>${IT[k].n}</b> ×${n}<small>개당 ${IT[k].sell}💰</small></div><button class="btn gray" data-sell="${k}:1" ${n?'':'disabled'}>1개 판매</button></div>`;}
   }
   $('shopBody').innerHTML=h;}
-$('bagBody').addEventListener('click',e=>{const b=e.target.closest('[data-use]');if(b)useItem(b.dataset.use);});
+$('bagBody').addEventListener('click',e=>{const b=e.target.closest('[data-use]');if(b){useItem(b.dataset.use);return;}
+  const q=e.target.closest('[data-qs]');if(q){const [k,i]=q.dataset.qs.split(':');P.qs=P.qs.map((x,j)=>j===+i?(x===k?null:k):(x===k?null:x));refreshAll();}});
 $('shopBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.dataset.buy)buy(b.dataset.buy);else if(b.dataset.upg)buyUpg(b.dataset.upg);
   else if(b.dataset.sell){const [k,n]=b.dataset.sell.split(':');sell(k,n==='all'?1e9:+n);}});
@@ -1450,18 +1448,12 @@ $('sTab1').addEventListener('click',()=>{shopTab=1;renderShop();});$('sTab2').ad
 $('bagClose').addEventListener('click',closeModal);$('shopClose').addEventListener('click',closeModal);$('bagX').addEventListener('click',closeModal);$('shopX').addEventListener('click',closeModal);
 $('bagBtn').addEventListener('pointerdown',e=>{e.stopPropagation();if(modal)closeModal();else{bagTab=1;openModal('bag');}});
 $('qbox').addEventListener('pointerdown',e=>{e.stopPropagation();if(!modal){bagTab=2;openModal('bag');}});
-$('tP').addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();quickHeal();});
-const nearShop=()=>started&&!P.dead&&Math.hypot(P.x-(SHOP.x+.5),P.z-(SHOP.z+.5))<4.2;
-function openShop(){if(nearShop()&&!paused){shopTab=1;openModal('shop');}}
-$('interact').addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();openShop();});
+function openShop(){if(!started||P.dead||paused)return;shopTab=1;openModal('shop');}
+$('shopBtn').addEventListener('pointerdown',e=>{e.stopPropagation();if(modal==='shop')closeModal();else openShop();});
 let qBoxT=0;
 function updateEcon(dt){
   if(P.buffs.atk>0)P.buffs.atk=Math.max(0,P.buffs.atk-dt);if(P.buffs.def>0)P.buffs.def=Math.max(0,P.buffs.def-dt);
   qBoxT-=dt;if(qBoxT<=0){qBoxT=.5;refreshQBox();}
-  const ns=!paused&&nearShop();$('interact').classList.toggle('show',ns);
-  const far=(SHOP.x-P.x)**2+(SHOP.z-P.z)**2;
-  if(far<2500){if(!shopTag.parentNode)wui.appendChild(shopTag);const pp=proj(SHOP.x+.5,gH(SHOP.x,SHOP.z)+3.1,SHOP.z+.5);shopTag.style.left=pp.x+'px';shopTag.style.top=pp.y+'px';shopTag.style.display=pp.ok?'block':'none';}
-  else shopTag.style.display='none';
 }
 
 fillQuests();refreshAll();
@@ -1803,9 +1795,10 @@ function updateUI(dt){
       const p=proj(e.x,e.y+e.sp.h+.35,e.z);e.bar.style.left=p.x+'px';e.bar.style.top=p.y+'px';e.bar.style.display=p.ok?'block':'none';e.bar.firstChild.style.width=(clamp(e.hp/e.maxHp,0,1)*100)+'%';}
     else if(e.bar){e.bar.style.display='none';}
     if(e.sp.tier===2){const d=Math.hypot(e.x-P.x,e.z-P.z);if(d<22&&d<bd&&e.state!=='idle'){boss=e;bd=d;}}
-    if(e.el&&!e.mid){const dd=(e.x-P.x)**2+(e.z-P.z)**2;
-      if(dd<300){if(!e.ei){e.ei=document.createElement('div');e.ei.className='eic';e.ei.textContent=EICON[e.el];wui.appendChild(e.ei);}
-        const p=proj(e.x,e.y+e.sp.h+(e.sp.tier===2?1.0:.85),e.z);e.ei.style.left=p.x+'px';e.ei.style.top=p.y+'px';e.ei.style.display=p.ok?'block':'none';}
+    if(!e.mid){const dd=(e.x-P.x)**2+(e.z-P.z)**2;
+      if(dd<(e.sp.tier===2?900:440)){if(!e.ei){e.ei=document.createElement('div');e.ei.className='eic';e.ei.textContent=(e.sp.tier===2?'👑 ':'')+'Lv.'+e.lv+' '+e.sp.n+(e.el?' '+EICON[e.el]:'');wui.appendChild(e.ei);}
+        const p=proj(e.x,e.y+e.sp.h+(e.sp.tier===2?1.0:.85),e.z);e.ei.style.left=p.x+'px';e.ei.style.top=p.y+'px';e.ei.style.display=p.ok?'block':'none';
+        e.ei.style.color=e.lv>P.level+2?'#ff9a9a':e.lv<P.level-2?'#b8ffb8':'#ffffff';}
       else if(e.ei)e.ei.style.display='none';}}
   if(midBoss&&!midBoss.e.dead)boss=midBoss.e;
   for(const e of enemies){if(e.mid&&!e.dead){if(!e.tag){e.tag=document.createElement('div');e.tag.className='btag';e.tag.textContent='👑 중간보스 · '+e.base+' '+EICON[e.el]+' Lv.'+e.lv;wui.appendChild(e.tag);}
@@ -1896,7 +1889,7 @@ $('reBtn').addEventListener('click',()=>{respawn();canvas.focus();});
 $('contBtn').addEventListener('click',()=>{$('win').classList.remove('show');});
 requestAnimationFrame(frame);
 // 디버그/테스트용
-window.__game={region,SHOP,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
+window.__game={region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
   start:()=>$('startBtn').click(),changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
 })();
 </script>
