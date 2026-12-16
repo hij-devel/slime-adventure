@@ -1671,7 +1671,7 @@ function shoot(){
   if(best!==null)yaw=best;
   const wl=essLvOf('water'),offs=wl>=5?[-.64,-.48,-.32,-.16,0,.16,.32,.48,.64]:wl===4?[-.6,-.4,-.2,0,.2,.4,.6]:wl===3?[-.46,-.23,0,.23,.46]:wl===2?[-.3,0,.3]:[0];
   for(const o of offs){const ya=yaw+o,m=new THREE.Mesh(projGeo,projMat);const sx=P.x+Math.sin(ya)*.6,sz=P.z+Math.cos(ya)*.6,sy=P.y+.55;m.position.set(sx,sy,sz);scene.add(m);
-    projs.push({x:sx,y:sy,z:sz,vx:Math.sin(ya)*11.9,vz:Math.cos(ya)*11.9,life:.92*eb('rng','water'),max:.92*eb('rng','water'),m});}
+    projs.push({x:sx,y:sy,z:sz,vx:Math.sin(ya)*11.9,vz:Math.cos(ya)*11.9,life:(6+essLvOf('water'))/11.9,max:(6+essLvOf('water'))/11.9,m});}
   emit(P.x+Math.sin(yaw)*.6,P.y+.55,P.z+Math.cos(yaw)*.6,6+offs.length*2,0x9fd6ff,{spd:1.5,up:1,life:.35,size:.16,grav:0});
 }
 function splash(x,y,z){emit(x,y,z,12,0x8fd0ff,{spd:2.6,up:3,life:.5,size:.2});}
