@@ -1,6 +1,6 @@
 # smile.akma.work 배포용 (Hostinger VPS Docker Manager)
 # - fetcher: GitHub의 index.html을 60초마다 내려받아 공유 볼륨에 저장
-# - web:     Caddy가 smile.akma.work 를 HTTPS(Let's Encrypt 자동)로 서비스
+# - web:     Caddy가 127.0.0.1:8080 에서 정적 서비스 (HTTPS/도메인은 서버의 기존 웹서버가 담당)
 services:
   fetcher:
     image: curlimages/curl:latest
@@ -20,20 +20,15 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      - "127.0.0.1:8080:80"   # 서버의 기존 웹서버(80/443)가 smile.akma.work 를 이 포트로 프록시
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        printf 'smile.akma.work {\n\troot * /site\n\tencode gzip\n\theader Cache-Control "no-cache"\n\tfile_server\n}\n' > /etc/caddy/Caddyfile
+        printf '{\n\tauto_https off\n}\n:80 {\n\troot * /site\n\tencode gzip\n\theader Cache-Control "no-cache"\n\tfile_server\n}\n' > /etc/caddy/Caddyfile
         exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
     volumes:
       - site:/site:ro
-      - caddy_data:/data
-      - caddy_config:/config
     depends_on:
       - fetcher
 volumes:
   site:
-  caddy_data:
-  caddy_config:
