@@ -24,6 +24,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:non
 #quest .ess b{opacity:.35;font-weight:400}#quest .ess b.on{opacity:1}
 #hint{color:#ffe98a}
 #tr{position:absolute;right:10px;top:10px;padding:4px;pointer-events:auto;cursor:zoom-in}
+#env{position:absolute;right:10px;top:160px;padding:4px 9px;font-size:12px;line-height:1.35;text-align:right;white-space:nowrap;pointer-events:none;text-shadow:0 1px 0 #0006;z-index:3}
+#env small{display:block;font-size:11px;opacity:.92}
+body.touch #env{right:9px;top:74px;font-size:10px;padding:1px 6px;border:0;border-radius:8px;background:rgba(30,20,50,.55);box-shadow:none}body.touch #env small{display:none}
 #mapWrap{position:relative;width:min(calc(86vw - 40px),56vh,480px);aspect-ratio:1;margin:0 auto 6px;border-radius:12px;overflow:hidden;box-shadow:0 0 0 3px #ffe7b4,0 6px 18px #0008;background:#1b3a55}
 #mapWrap canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 #mapLeg{font-size:13px;text-align:center;line-height:1.6;margin:2px 0 6px}
@@ -242,6 +245,7 @@ body.touch #talkBtn{bottom:auto;top:56%;font-size:15px}
   <div id="qbox" class="panel"></div>
   </div>
   <div id="tr" class="panel"><canvas id="mini" width="144" height="144"></canvas></div>
+  <div id="env" class="panel"></div>
   <div id="bossbar"><div id="bossname">호랑이</div><div id="bossnote"></div><div class="bar"><i id="bossfill"></i></div></div>
   <div id="wui"></div>
   <div id="forms"></div>
@@ -541,17 +545,18 @@ const SKY=0xf1dff0;   // 지평선 안개색 (연한 복숭아빛 라벤더)
 scene.background=new THREE.Color(SKY);
 scene.fog=new THREE.Fog(SKY,24,64);
 const camera=new THREE.PerspectiveCamera(55,1,.1,95);
-scene.add(new THREE.AmbientLight(0xe6dcff,.6));
+const ambL=new THREE.AmbientLight(0xe6dcff,.6);scene.add(ambL);
 const sun=new THREE.DirectionalLight(0xfff0c4,.78);sun.position.set(.6,1,.4);scene.add(sun);
 // 파스텔 그라데이션 하늘 + 해
 const skyDome=new THREE.Mesh(new THREE.SphereGeometry(85,24,14),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
-  uniforms:{sunDir:{value:new THREE.Vector3(.6,.5,.4).normalize()}},
+  uniforms:{sunDir:{value:new THREE.Vector3(.6,.5,.4).normalize()},moonDir:{value:new THREE.Vector3(-.6,-.5,-.4).normalize()},uHor:{value:new THREE.Color(.945,.875,.94)},uMid:{value:new THREE.Color(.66,.83,1)},uTop:{value:new THREE.Color(.46,.64,.98)},uStar:{value:0},uSunVis:{value:1}},
   vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying vec3 vP;uniform vec3 sunDir;void main(){vec3 d=normalize(vP);float h=clamp(d.y,0.,1.);'+
-    'vec3 hor=vec3(.945,.875,.94),mid=vec3(.66,.83,1.),top=vec3(.46,.64,.98);'+
-    'vec3 c=mix(hor,mid,smoothstep(0.,.3,h));c=mix(c,top,smoothstep(.25,.95,h));'+
-    'float s=dot(d,normalize(sunDir));c+=vec3(1.,.9,.65)*pow(max(s,0.),18.)*.35;'+
-    'c=mix(c,vec3(1.,.97,.85),smoothstep(.9965,.9975,s));c=mix(c,vec3(1.,.93,.7),smoothstep(.992,.9935,s)*.4);'+
+  fragmentShader:'varying vec3 vP;uniform vec3 sunDir,moonDir,uHor,uMid,uTop;uniform float uStar,uSunVis;void main(){vec3 d=normalize(vP);float h=clamp(d.y,0.,1.);'+
+    'vec3 c=mix(uHor,uMid,smoothstep(0.,.3,h));c=mix(c,uTop,smoothstep(.25,.95,h));'+
+    'float s=dot(d,normalize(sunDir));c+=vec3(1.,.9,.65)*pow(max(s,0.),18.)*.35*uSunVis;'+
+    'c=mix(c,vec3(1.,.97,.85),smoothstep(.9965,.9975,s)*uSunVis);c=mix(c,vec3(1.,.93,.7),smoothstep(.992,.9935,s)*.4*uSunVis);'+
+    'float m=dot(d,normalize(moonDir));c=mix(c,vec3(.96,.97,1.),smoothstep(.9972,.9979,m)*uStar);c+=vec3(.45,.5,.8)*pow(max(m,0.),40.)*.22*uStar;'+
+    'vec3 q=floor(d*95.);float hs=fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5453);c+=vec3(step(.9962,hs)*smoothstep(.08,.35,d.y)*uStar);'+
     'gl_FragColor=vec4(c,1.);}'}));
 skyDome.renderOrder=-100;skyDome.frustumCulled=false;scene.add(skyDome);
 
@@ -589,7 +594,21 @@ function tiledSphere(rad,ws,hs,tile){const g=new THREE.SphereGeometry(rad,ws,hs)
 
 /* ----- 지형 메쉬 (청크 하나) ----- */
 const hash2=(x,z)=>{let h=Math.imul(x*374761393+z*668265263,1274126177);h^=h>>>13;return ((h>>>0)%1000)/1000;};
+const ENV={tod:.375,slow:1,fireMul:1,hint:'',pt:0};
+const W={type:'clear',left:80,k:0,loc:1,cover:0};
+const SNOWU={uSnow:{value:0}};
 const terrainMat=new THREE.MeshBasicMaterial({map:atlas,vertexColors:true});
+terrainMat.onBeforeCompile=sh=>{sh.uniforms.uSnow=SNOWU.uSnow;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=position;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;uniform float uSnow;').replace('#include <color_fragment>',`#include <color_fragment>
+  if(uSnow>.001&&vColor.r>.9){
+    float sand=step(.8,diffuseColor.r)*step(.2,diffuseColor.r-diffuseColor.b);
+    vec2 tl=floor(vWP.xz);float hh=fract(sin(dot(tl,vec2(12.9898,78.233)))*43758.5453);
+    float cov=smoothstep(hh,hh+.18,uSnow*1.18);
+    vec2 f=fract(vWP.xz);float ed=smoothstep(0.,.1,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));
+    vec3 sc=mix(vec3(.78,.87,.98),vec3(.97,.99,1.),ed*.85+.15);
+    diffuseColor.rgb=mix(diffuseColor.rgb,sc,cov*(1.-sand));
+  }`);};
 const waterTex=(()=>{const wc=document.createElement('canvas');wc.width=wc.height=16;const wg=wc.getContext('2d'),wr=mulberry32(5);
   for(let y=0;y<16;y++)for(let x=0;x<16;x++){const sp=wr()<.07,w=((x+y*2)%8<2),k=sp?70:w?26:0,s=Math.sin(x*.8+y*.3)*8;wg.fillStyle=`rgb(${110+k+s|0},${200+k*.6+s|0},${242+k*.2|0})`;wg.fillRect(x,y,1,1);}
   const wt=new THREE.CanvasTexture(wc);wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.magFilter=THREE.NearestFilter;wt.minFilter=THREE.NearestFilter;wt.generateMipmaps=false;return wt;})();
@@ -1063,7 +1082,7 @@ const P={x:.5,y:0,z:.5,vy:0,kx:0,kz:0,yaw:-Math.PI/2,r:.38,hp:12,maxHp:12,form:'
 P.y=groundTop(P.x,P.z,P.r);
 const xpNeed=l=>Math.round(10*Math.pow(l,1.5));
 const dmgMul=()=>(1+.12*(P.level-1))*(1+.1*P.upg.fang)*(P.buffs.atk>0?1.3:1);
-const dmgOf=f=>Math.round(FORMS[f].dmg*dmgMul()*eb('dmg',f)*10)/10;
+const dmgOf=f=>Math.round(FORMS[f].dmg*dmgMul()*eb('dmg',f)*(f==='fire'?ENV.fireMul:1)*10)/10;
 
 function applyFormVisual(f){const F=FORMS[f];slime.outer.color.setHex(F.c);slime.outer.opacity=F.op;slime.outer.emissive.setHex(F.em);slime.coreM.color.setHex(F.core);
   slime.dFire.visible=f==='fire';slime.dWater.visible=f==='water';slime.dForest.visible=f==='forest';slime.dRainbow.visible=f==='rainbow';P.rbK=1;$('tD').textContent=f==='basic'?'🏃':'▼';
@@ -1640,7 +1659,7 @@ function showWin(){$('winStat').textContent='레벨 '+P.level+' · 모은 젤리
 /* ===================== 저장 / 불러오기 ===================== */
 const SAVE_KEY='slime-adventure-save-v2';
 let lastSaved=0;
-function makeSave(){return {v:2,t:Date.now(),P:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,hp:P.hp,maxHp:P.maxHp,form:P.form,unlocked:P.unlocked,jelly:P.jelly,bosses:P.bosses,kills:P.kills,level:P.level,xp:P.xp,won:P.won,midCleared:P.midCleared,essLv:P.essLv,qs:P.qs,gold:P.gold,bag:P.bag,upg:P.upg,buffs:P.buffs,quests:P.quests,qNext:P.qNext,qDone:P.qDone,vq:P.vq,rb:P.rb},
+function makeSave(){return {v:2,t:Date.now(),P:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,hp:P.hp,maxHp:P.maxHp,form:P.form,unlocked:P.unlocked,jelly:P.jelly,bosses:P.bosses,kills:P.kills,level:P.level,xp:P.xp,won:P.won,midCleared:P.midCleared,essLv:P.essLv,qs:P.qs,gold:P.gold,bag:P.bag,upg:P.upg,buffs:P.buffs,quests:P.quests,qNext:P.qNext,qDone:P.qDone,vq:P.vq,rb:P.rb,tod:ENV.tod,wt:W.type,wl:W.left},
   deltas,defeated:[...defeated],explored:[...explored]};}
 const AUTH_KEY='slime-auth';
 let acct=null,curSlot=0,cloudInfo=null,cloudBusy=false;   // acct={token,id,nick}; curSlot 0=게스트(브라우저 저장), 1~3=계정 슬롯
@@ -1673,7 +1692,7 @@ function applySave(s){
   resetWorld();for(const k in deltas)delete deltas[k];Object.assign(deltas,s.deltas||{});
   const p=s.P;Object.assign(P,{hp:p.hp,maxHp:p.maxHp,form:p.form||'basic',level:p.level||1,xp:p.xp||0,jelly:p.jelly||0,bosses:p.bosses||0,kills:p.kills||0,won:!!p.won,yaw:p.yaw||0});
   P.unlocked=Object.assign({basic:true,fire:false,water:false,forest:false,rainbow:false},p.unlocked);
-  P.essLv=Object.assign({fire:0,water:0,forest:0,rainbow:0},p.essLv);for(const t of ['fire','water','forest','rainbow'])if(P.unlocked[t]&&!P.essLv[t])P.essLv[t]=1;P.rb=p.rb||null;
+  P.essLv=Object.assign({fire:0,water:0,forest:0,rainbow:0},p.essLv);for(const t of ['fire','water','forest','rainbow'])if(P.unlocked[t]&&!P.essLv[t])P.essLv[t]=1;P.rb=p.rb||null;if(typeof p.tod==='number')ENV.tod=p.tod;W.type=['rain','snow','wind'].includes(p.wt)?p.wt:'clear';W.left=p.wl>0?p.wl:80;W.k=W.type==='clear'?0:1;W.cover=0;
   P.qs=Array.isArray(p.qs)?p.qs.slice(0,3):['apple','potS','potL'];while(P.qs.length<3)P.qs.push(null);P.gold=p.gold||0;P.bag=Object.assign({apple:0,potS:0,potL:0,atk:0,def:0},p.bag);P.upg=Object.assign({fang:0,shell:0,boots:0},p.upg);P.buffs=Object.assign({atk:0,def:0},p.buffs);
   P.quests=Array.isArray(p.quests)?p.quests:[];P.qNext=p.qNext||0;P.qDone=p.qDone||0;P.vq=Object.assign({met:false,done:{},vis:['0,0']},p.vq);if(!Array.isArray(P.vq.vis))P.vq.vis=['0,0'];P.vq.done=Object.assign({elder:0,baker:0,hunter:0,kid:0,merchant:0},P.vq.done);fillQuests();refreshAll();
   cancelMid();P.midCleared=p.midCleared!==undefined?p.midCleared:Math.floor((p.level||1)/5)*5;
@@ -1685,7 +1704,7 @@ function applySave(s){
 function newGame(){
   for(const k in deltas)delete deltas[k];defeated.clear();explored.clear();resetWorld();
   Object.assign(P,{x:.5,z:.5,vy:0,kx:0,kz:0,yaw:-Math.PI/2,hp:12,maxHp:12,form:'basic',level:1,xp:0,won:false,jelly:0,bosses:0,kills:0,dead:false,atk:null,invuln:2});
-  P.unlocked={basic:true,fire:false,water:false,forest:false,rainbow:false};P.rb=null;cancelMid();P.midCleared=0;P.essLv={fire:0,water:0,forest:0,rainbow:0};resetEcon();refreshAll();
+  P.unlocked={basic:true,fire:false,water:false,forest:false,rainbow:false};P.rb=null;ENV.tod=.375;W.type='clear';W.left=80;W.k=0;W.cover=0;cancelMid();P.midCleared=0;P.essLv={fire:0,water:0,forest:0,rainbow:0};resetEcon();refreshAll();
   syncLoad(2);P.y=groundTop(P.x,P.z,P.r)+.05;cam.tx=P.x;cam.ty=P.y;cam.tz=P.z;cam.yaw=-Math.PI/2;
   applyFormVisual('basic');refreshQuest();refreshXp();$('dead').classList.remove('show');
 }
@@ -2234,7 +2253,7 @@ function updatePlayer(dt){
   const len=Math.hypot(ix,iz);if(len>1){ix/=len;iz/=len;}
   const s=Math.sin(cam.yaw),c=Math.cos(cam.yaw);const wx=-s*iz+c*ix,wz=-c*iz-s*ix;
   const swimming=(P.form==='water'||P.form==='rainbow')&&isWetAt(P.x,P.z)&&P.y<WL-.1;
-  let speed=5.4*(1+.008*Math.min(P.level-1,25))*(1+.06*P.upg.boots);if(swimming)speed=6.4;
+  let speed=5.4*(1+.008*Math.min(P.level-1,25))*(1+.06*P.upg.boots);if(swimming)speed=6.4;speed*=ENV.slow;
   const sprint=P.form==='basic'&&len>.1&&!swimming&&(keys.ShiftLeft||keys.ShiftRight||touchDown);
   if(sprint){speed*=1.75;if(P.onGround&&Math.random()<dt*22)emit(P.x-Math.sin(P.yaw)*.3,P.y+.1,P.z-Math.cos(P.yaw)*.3,1,0xffffff,{spd:.7,up:.7,life:.35,size:.2,grav:0});}
   P.moving=len>.1;
@@ -2487,7 +2506,7 @@ function updateWorld(dt){
     if(d2<1300||e.state!=='idle')updateEnemy(e,dt);}
   tickMidBoss(dt);updateProjs(dt);updateSlides(dt);
   // 구름 / 바닥 / 물 흐름 (플레이어를 따라다녀요)
-  for(const c of clouds){c.userData.ox+=dt*.8;const w=220;c.position.x=P.x+(((c.userData.ox-P.x+110)%w)+w)%w-110;c.position.z=P.z+(((c.userData.oz-P.z+110)%w)+w)%w-110;}
+  for(const c of clouds){c.userData.ox+=dt*(.8+(W.type==='wind'?(ENV.act||0)*7:0));const w=220;c.position.x=P.x+(((c.userData.ox-P.x+110)%w)+w)%w-110;c.position.z=P.z+(((c.userData.oz-P.z+110)%w)+w)%w-110;}
   under.position.x=P.x;under.position.z=P.z;
   waterTex.offset.x+=dt*.03;waterTex.offset.y+=dt*.015;
 }
@@ -2637,20 +2656,123 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);c
   pMat.uniforms.scale.value=fMat.uniforms.scale.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));}
 addEventListener('resize',resize);resize();
 let last=performance.now(),saveT=0;
+/* ===================== 낮 / 밤 · 날씨 ===================== */
+const DAY_SEC=420;
+const sst=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+const WX_INFO={clear:{ic:'☀️',n:'맑음'},rain:{ic:'🌧️',n:'비'},snow:{ic:'❄️',n:'눈'},wind:{ic:'🌬️',n:'강풍'}};
+const SKYK={day:{hor:[.945,.875,.94],mid:[.66,.83,1],top:[.46,.64,.98]},dusk:{hor:[1,.62,.42],mid:[.8,.6,.82],top:[.38,.42,.78]},night:{hor:[.13,.15,.32],mid:[.07,.09,.24],top:[.03,.04,.13]}};
+const WXG=new THREE.Group();scene.add(WXG);
+const wxCam=new THREE.Vector3();
+const wxU={uCam:{value:wxCam},uTime:{value:0},uA:{value:0},uWind:{value:0},uScale:{value:600}};
+function mkLines(n,fill,vs,fs){const pos=new Float32Array(n*6),e=new Float32Array(n*2);
+  for(let i=0;i<n;i++){const p=fill(i);for(let j=0;j<2;j++){pos.set(p,(i*2+j)*3);e[i*2+j]=j;}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('e',new THREE.BufferAttribute(e,1));
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,uniforms:wxU,vertexShader:vs,fragmentShader:fs});
+  const o=new THREE.LineSegments(g,m);o.frustumCulled=false;o.visible=false;WXG.add(o);return o;}
+const rainObj=mkLines(2600,()=>[rand(0,44),rand(0,26),rand(0,44)],
+ 'attribute float e;uniform vec3 uCam;uniform float uTime,uWind;varying float vA;void main(){vec3 p=position;float S=44.,H=26.;float y=mod(p.y-uTime*24.-uCam.y+H*.5,H)-H*.5+uCam.y;float x=mod(p.x-uCam.x+S*.5,S)-S*.5+uCam.x;float z=mod(p.z-uCam.z+S*.5,S)-S*.5+uCam.z;vec3 w=vec3(x,y,z)+e*vec3(uWind*.4+.08,1.1,0.);vA=1.-smoothstep(10.,21.,distance(w,uCam));gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+ 'uniform float uA;varying float vA;void main(){gl_FragColor=vec4(.72,.83,1.,.85*uA*vA);}');
+const windObj=mkLines(260,()=>[rand(0,44),rand(0,10),rand(0,44)],
+ 'attribute float e;uniform vec3 uCam;uniform float uTime;varying float vA;void main(){vec3 p=position;float S=44.;float sp=30.+fract(p.y*7.3)*14.;float x=mod(p.x+uTime*sp-uCam.x+S*.5,S)-S*.5+uCam.x;float z=mod(p.z-uCam.z+S*.5,S)-S*.5+uCam.z;float y=uCam.y-1.+p.y*.8+sin(uTime*2.+p.x)*.3;vec3 w=vec3(x,y,z)+e*vec3(3.5+fract(p.x*3.1)*3.,0.,.6);vA=1.-smoothstep(12.,22.,distance(w,uCam));gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+ 'uniform float uA;varying float vA;void main(){gl_FragColor=vec4(1.,1.,1.,.65*uA*vA);}');
+function mkPoints(n,fill,vs,fs){const pos=new Float32Array(n*3),sz=new Float32Array(n),col=new Float32Array(n*3);
+  for(let i=0;i<n;i++){const r=fill(i);pos.set(r.p,i*3);sz[i]=r.s;col.set(r.c||[1,1,1],i*3);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('sz',new THREE.BufferAttribute(sz,1));g.setAttribute('pc',new THREE.BufferAttribute(col,3));
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,uniforms:wxU,vertexShader:vs,fragmentShader:fs});
+  const o=new THREE.Points(g,m);o.frustumCulled=false;o.visible=false;WXG.add(o);return o;}
+const snowObj=mkPoints(1900,()=>({p:[rand(0,40),rand(0,22),rand(0,40)],s:rand(.1,.22)}),
+ 'attribute float sz;uniform vec3 uCam;uniform float uTime,uScale;varying float vA;void main(){vec3 p=position;float S=40.,H=22.;float y=mod(p.y-uTime*(1.6+sz*7.)-uCam.y+H*.5,H)-H*.5+uCam.y;float x=mod(p.x+sin(uTime*.9+p.z*.7)*.8-uCam.x+S*.5,S)-S*.5+uCam.x;float z=mod(p.z+cos(uTime*.7+p.x*.5)*.6-uCam.z+S*.5,S)-S*.5+uCam.z;vec4 mv=viewMatrix*vec4(x,y,z,1.);vA=1.-smoothstep(10.,20.,-mv.z);gl_PointSize=sz*uScale/max(.5,-mv.z);gl_Position=projectionMatrix*mv;}',
+ 'uniform float uA;varying float vA;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(1.,1.,1.,uA*vA*smoothstep(.5,.2,d));}');
+const LEAFC=[[.45,.8,.3],[.95,.8,.3],[.9,.5,.25],[.6,.9,.4]];
+const leafObj=mkPoints(120,(i)=>({p:[rand(0,44),rand(0,8),rand(0,44)],s:rand(.16,.28),c:LEAFC[i%4]}),
+ 'attribute float sz;attribute vec3 pc;uniform vec3 uCam;uniform float uTime,uScale;varying float vA;varying vec3 vC;void main(){vec3 p=position;float S=44.;float sp=14.+fract(p.y*5.7)*10.;float x=mod(p.x+uTime*sp-uCam.x+S*.5,S)-S*.5+uCam.x;float z=mod(p.z+sin(uTime*1.3+p.x)*1.5-uCam.z+S*.5,S)-S*.5+uCam.z;float y=uCam.y+p.y*.5-.3+sin(uTime*3.+p.z)*.6;vC=pc;vec4 mv=viewMatrix*vec4(x,y,z,1.);vA=1.-smoothstep(12.,24.,-mv.z);gl_PointSize=sz*uScale/max(.5,-mv.z);gl_Position=projectionMatrix*mv;}',
+ 'uniform float uA;varying float vA;varying vec3 vC;void main(){gl_FragColor=vec4(vC,uA*vA);}');
+function pickWeather(prev){const r=Math.random();
+  if(prev!=='clear')return r<.68?'clear':['rain','snow','wind'].filter(t=>t!==prev)[Math.floor(Math.random()*2)];
+  return r<.36?'rain':r<.68?'snow':'wind';}
+function newWeather(announce){const prev=W.type;W.type=pickWeather(prev);W.k=0;W.left=W.type==='clear'?rand(70,150):rand(90,170);W.warned=false;
+  if(announce===false)return;
+  const msg={clear:'☀️ 날씨가 맑아졌어요',rain:'🌧️ 비가 내리기 시작했어요! 불 슬라임은 체력이 계속 줄어요 (나무 아래·마을·모닥불 곁은 안전해요, 사막은 비가 안 와요)',snow:'❄️ 눈이 내려요! 땅에 눈이 쌓이고 이동속도가 50% 느려져요. 불 슬라임은 체력이 줄어요 (사막 제외)',wind:'🌬️ 강한 바람이 불어요! 불 슬라임의 공격력이 20% 올라가요'}[W.type];
+  toast(msg,W.type==='clear'?2.5:5);}
+function wxShelter(){
+  if(inVil(P.x,P.z))return true;
+  for(const f of fires)if(Math.hypot(f.x-P.x,f.z-P.z)<3.6&&(f.kind!=='camp'||f.fuel>.3))return true;
+  for(const t of trees)if(Math.abs(t.x-P.x)<2.4&&Math.abs(t.z-P.z)<2.4&&Math.hypot(t.x-P.x,t.z-P.z)<2.4)return true;
+  return false;}
+let envUiT=0,lastPhase='';
+function updateEnv(dt){
+  ENV.tod=(ENV.tod+dt/DAY_SEC)%1;
+  if(W.type==='clear'){W.left-=dt;if(W.left<=0)newWeather();}
+  else{W.left-=dt;if(W.left>0)W.k=Math.min(1,W.k+dt/6);else{W.k-=dt/6;if(W.k<=0)newWeather();}}
+  const B=biome(P.x,P.z),desert=B.d>.5;W.loc+=((desert?0:1)-W.loc)*Math.min(1,dt*1.6);
+  const act=W.type==='clear'?0:W.k,rainK=W.type==='rain'?act*W.loc:0,snowK=W.type==='snow'?act*W.loc:0,windK=W.type==='wind'?act:0;
+  ENV.rainK=rainK;ENV.snowK=snowK;ENV.windK=windK;ENV.act=act;
+  if(snowK>.05)W.cover=Math.min(1,W.cover+dt*snowK/30);else W.cover=Math.max(0,W.cover-dt/26);
+  SNOWU.uSnow.value=W.cover;
+  ENV.slow=1-.5*snowK;
+  ENV.fireMul=(W.type==='wind'&&W.k>=.5)?1.2:1;
+  if(P.form==='fire'&&!P.dead&&(rainK>.5||snowK>.5)){
+    if(wxShelter())P.wxT=0;
+    else{P.wxT=(P.wxT||0)+dt;
+      if(Math.random()<dt*9)emit(P.x+rand(-.3,.3),P.y+.7,P.z+rand(-.3,.3),1,0xd6dde6,{spd:.5,up:1.8,life:.6,size:.22,grav:0});
+      if(P.wxT>1.7){P.wxT=0;const cd=P.invuln;P.invuln=0;hurtPlayer(1,P.x+.01,P.z,.01);P.invuln=Math.max(cd,.2);floatText(rainK>snowK?'☔':'❄️',P.x,P.y+1.7,P.z);
+        if(!W.warned){W.warned=true;toast('🔥 불 슬라임이 '+(rainK>snowK?'비':'눈')+'에 젖어 체력이 줄어요! 나무 아래·모닥불 곁·마을로 피하세요',4);}}}
+  }else P.wxT=0;
+  const hr=ENV.tod*24,ph=hr>=5.5&&hr<7.5?'dawn':hr>=7.5&&hr<17?'day':hr>=17&&hr<19.5?'dusk':'night';
+  if(lastPhase&&ph!==lastPhase){if(ph==='dawn')toast('🌅 해가 떠올라요',2.5);else if(ph==='dusk')toast('🌇 해가 지고 있어요',2.5);else if(ph==='night')toast('🌙 밤이 되었어요',2.5);}
+  lastPhase=ph;
+  envUiT-=dt;if(envUiT<=0){envUiT=.5;updateEnvUI(hr,ph,desert);}
+  applyEnvVisual();
+}
+function applyEnvVisual(){
+  const ang=(ENV.tod-.25)*Math.PI*2,e=Math.sin(ang),sd=skyDome.material.uniforms;
+  sd.sunDir.value.set(Math.cos(ang)*.85,e,.35).normalize();sd.moonDir.value.copy(sd.sunDir.value).multiplyScalar(-1);
+  const dayW=sst(.02,.32,e),nightW=1-sst(-.28,.04,e),duskW=Math.max(0,1-dayW-nightW);
+  const over=ENV.act?ENV.act*({rain:.8,snow:.6,wind:.25}[W.type]||0):0,light=Math.max(.12,dayW+duskW*.6+nightW*.16);
+  const mixc=(k,out)=>{const a=SKYK.day[k],b=SKYK.dusk[k],c=SKYK.night[k];
+    const r=[0,0,0];for(let i=0;i<3;i++){const v=a[i]*dayW+b[i]*duskW+c[i]*nightW,g=[.66,.68,.74][i]*light;r[i]=v*(1-over*.75)+g*over*.75;}out.setRGB(r[0],r[1],r[2]);};
+  mixc('hor',sd.uHor.value);mixc('mid',sd.uMid.value);mixc('top',sd.uTop.value);
+  sd.uStar.value=nightW*(1-over*.9);sd.uSunVis.value=1-over*.9;
+  scene.background.copy(sd.uHor.value);scene.fog.color.copy(sd.uHor.value);
+  const pr=Math.max(ENV.rainK||0,ENV.snowK||0);scene.fog.near=lerp(24,9,pr);scene.fog.far=lerp(64,34,pr);
+  const tint=[1*dayW+1*duskW+.42*nightW,1*dayW+.86*duskW+.48*nightW,1*dayW+.8*duskW+.82*nightW].map(v=>v*(1-over*.2));
+  terrainMat.color.setRGB(tint[0],tint[1],tint[2]);waterMat.color.setRGB(tint[0],tint[1],tint[2]);
+  ambL.color.setRGB(.9*dayW+1*duskW+.45*nightW,.86*dayW+.8*duskW+.52*nightW,1*dayW+.78*duskW+.9*nightW);ambL.intensity=(.6*dayW+.55*duskW+.5*nightW)*(1-over*.1);
+  sun.color.setRGB(1*dayW+1*duskW+.55*nightW,.94*dayW+.62*duskW+.65*nightW,.77*dayW+.4*duskW+1*nightW);
+  sun.intensity=(.78*dayW+.6*duskW+.32*nightW)*(1-over*.45);
+  if(e>-.08)sun.position.copy(sd.sunDir.value);else sun.position.copy(sd.moonDir.value);
+  const cl=Math.max(.28,light)*(1-over*.3);cloudMat.color.setRGB(cl*tint[0],cl*tint[1],cl*Math.min(1,tint[2]*1.02));cloudMat.emissiveIntensity=.42*light;
+}
+function renderEnv(now){
+  const t=now/1000;wxCam.copy(camera.position);wxU.uTime.value=t;wxU.uScale.value=renderer.domElement.height*.9;
+  const r=ENV.rainK||0,s=ENV.snowK||0,w=ENV.windK||0;
+  rainObj.visible=r>.02;snowObj.visible=s>.02;windObj.visible=w>.02;leafObj.visible=w>.02;
+  wxU.uWind.value=w;wxU.uA.value=Math.max(r,s,w);
+}
+function updateEnvUI(hr,ph,desert){
+  const hh=Math.floor(hr),mm=Math.floor((hr%1)*60),ti=ph==='dawn'?'🌅':ph==='day'?'☀️':ph==='dusk'?'🌇':'🌙';
+  const wi=WX_INFO[W.type],act=W.type==='clear'?0:W.k;let s=ti+' '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+' · '+(act>.3?wi.ic+' '+wi.n:WX_INFO.clear.ic+' 맑음');
+  const hints=[];
+  if((W.type==='rain'||W.type==='snow')&&act>.3){
+    if(desert||W.loc<.5)hints.push('🏜️ 사막은 '+wi.n+'이 없어요');
+    else{if(P.form==='fire')hints.push('🔥 체력 감소 (지붕·모닥불·마을 안전)');if(W.type==='snow')hints.push('🐌 이동속도 -50%');}}
+  if(W.type==='wind'&&act>=.5)hints.push('🔥 불 슬라임 공격력 +20%');
+  const el=$('env');if(el)el.innerHTML=s+(hints.length?'<small>'+hints.join('<br>')+'</small>':'');
+}
 function frame(now){
   requestAnimationFrame(frame);
   let dt=Math.min(.05,(now-last)/1000);last=now;
-  if(started&&!paused){updatePlayer(dt);updateEcon(dt);updateWorld(dt);updateSlimeVisual(dt);saveT+=dt;if(saveT>45){saveT=0;autosave();}}
+  if(started&&!paused){updatePlayer(dt);updateEcon(dt);updateEnv(dt);updateWorld(dt);updateSlimeVisual(dt);saveT+=dt;if(saveT>45){saveT=0;autosave();}}
   else if(!started){P.t+=dt;cam.yaw+=dt*.12;}
   if(!paused)updateParticles(dt);
   streamChunks(started?5:12);
   updateCamera(dt);updateUI(dt);
-  skyDome.position.copy(camera.position);
+  skyDome.position.copy(camera.position);renderEnv(now);
   updateFairy(now/1000,dt);
   for(const e of enemies){if(!e.outs)continue;const dd=Math.hypot(e.x-P.x,e.z-P.z);e.g.visible=dd<54;const near=dd<30;if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}
   renderer.render(scene,camera);
 }
-applyFormVisual('basic');refreshQuest();refreshXp();
+applyFormVisual('basic');refreshQuest();refreshXp();applyEnvVisual();
 syncLoad(3);P.y=groundTop(P.x,P.z,P.r)+.05;cam.tx=P.x;cam.ty=P.y;cam.tz=P.z;
 function begin(){initAudio();$('title').classList.remove('show');started=true;canvas.focus();$('mSlots').style.display=curSlot?'':'none';}
 $('startBtn').addEventListener('click',()=>{begin();toast('WASD로 이동 · Space로 점프! 반짝이는 빛기둥(정수)을 찾아 떠나요 ✨ 맵은 걸어갈수록 계속 넓어져요',5.5);});
@@ -2718,7 +2840,7 @@ $('contBtn').addEventListener('click',()=>{$('win').classList.remove('show');});
 requestAnimationFrame(frame);
 // 디버그/테스트용
 window.__game={projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
-  start:()=>$('startBtn').click(),openMap,rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
+  start:()=>$('startBtn').click(),ENV,W,updateEnv,newWeather,openMap,rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
 })();
 </script>
 </body>
