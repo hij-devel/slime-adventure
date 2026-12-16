@@ -25,6 +25,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:non
 #hint{color:#ffe98a}
 #tr{position:absolute;right:10px;top:10px;padding:4px;pointer-events:auto;cursor:zoom-in}
 #env{position:absolute;right:10px;top:160px;padding:4px 9px;font-size:12px;line-height:1.35;text-align:right;white-space:nowrap;pointer-events:none;text-shadow:0 1px 0 #0006;z-index:3}
+#sleepB{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);display:none;pointer-events:auto;z-index:4}
+#sleepFade{position:fixed;inset:0;background:#05060f;opacity:0;pointer-events:none;z-index:9;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;text-shadow:0 2px 0 #000}
+#sleepFade #sleepTx{opacity:0;transition:opacity .4s;text-align:center;padding:0 20px}#sleepFade.txt #sleepTx{opacity:1}
 #env small{display:block;font-size:11px;opacity:.92}
 body.touch #env{right:9px;top:74px;font-size:10px;padding:1px 6px;border:0;border-radius:8px;background:rgba(30,20,50,.55);box-shadow:none}body.touch #env small{display:none}
 #mapWrap{position:relative;width:min(calc(86vw - 40px),56vh,480px);aspect-ratio:1;margin:0 auto 6px;border-radius:12px;overflow:hidden;box-shadow:0 0 0 3px #ffe7b4,0 6px 18px #0008;background:#1b3a55}
@@ -251,6 +254,8 @@ body.touch #talkBtn{bottom:auto;top:56%;font-size:15px}
   <div id="forms"></div>
   <div id="toast"></div>
   <div id="flashB"></div><div id="flashR"></div>
+  <button id="sleepB" class="btn sm blue" type="button">😴 잠자기 (Z)</button>
+  <div id="sleepFade"><div id="sleepTx"></div></div>
   <div id="snd" class="panel">🔊</div><div id="menuBtn" class="panel">☰</div><div id="bagBtn" class="panel">🎒</div>
   <div id="shopBtn" class="panel">🏪</div><div id="talkBtn" class="panel" style="display:none"></div>
 </div>
@@ -596,6 +601,9 @@ function tiledSphere(rad,ws,hs,tile){const g=new THREE.SphereGeometry(rad,ws,hs)
 const hash2=(x,z)=>{let h=Math.imul(x*374761393+z*668265263,1274126177);h^=h>>>13;return ((h>>>0)%1000)/1000;};
 const ENV={tod:.375,slow:1,fireMul:1,hint:'',pt:0};
 const W={type:'clear',left:80,k:0,loc:1,cover:0};
+const nightStash=[];
+const isNightNow=()=>{const hh=ENV.tod*24;return hh>=19.5||hh<5.5;};
+ENV.night=false;
 const SNOWU={uSnow:{value:0}};
 const terrainMat=new THREE.MeshBasicMaterial({map:atlas,vertexColors:true});
 terrainMat.onBeforeCompile=sh=>{sh.uniforms.uSnow=SNOWU.uSnow;
@@ -854,10 +862,12 @@ function loadChunk(cx,cz){
   S.obs.forEach((sp,i)=>{const dd=D&&D.ob[i];if(dd===null)return;addObstacle(sp.type,dd?dd[0]:sp.x,dd?dd[1]:sp.z,sp.hh,sp.content.slice(),key,i);});
   S.camps.forEach(sp=>addCampfire(sp.x,sp.z,key));
   S.items.forEach((sp,i)=>{if(sp.type!=='rainbow'&&D&&D.it.includes(i))return;if(ESS[sp.type]&&(P.essLv[sp.type]||0)>=(sp.lvl||1))return;addItem(sp.type,sp.x,sp.z,sp.y,key,i,sp.lvl);});
-  S.enemies.forEach((sp,i)=>{if(D&&D.en.includes(i))return;const e=spawnEnemy(sp.kind,sp.x,sp.z,undefined,sp.alpha?SP.alphawolf:undefined);if(sp.el)setElem(e,sp.el);e.cid=key;e.idx=i;if(sp.pack)e.pack=sp.pack;if(sp.alpha){e.alpha=true;e.showHp=0;}if(sp.boss){e.boss=true;e.lair=sp.lair;}});
+  S.enemies.forEach((sp,i)=>{if(D&&D.en.includes(i))return;if(ENV.night&&!sp.el&&!sp.boss){nightStash.push({sp,i,key});return;}spawnSpecEnemy(sp,i,key);});
 }
+function spawnSpecEnemy(sp,i,key){const e=spawnEnemy(sp.kind,sp.x,sp.z,undefined,sp.alpha?SP.alphawolf:undefined);if(sp.el){setElem(e,sp.el);e.guard=true;}e.cid=key;e.idx=i;e.spec=sp;if(sp.pack)e.pack=sp.pack;if(sp.alpha){e.alpha=true;e.showHp=0;}if(sp.boss){e.boss=true;e.lair=sp.lair;}return e;}
 function unloadChunk(key){
   const c=chunks.get(key);if(!c)return;
+  for(let k=nightStash.length-1;k>=0;k--)if(nightStash[k].key===key)nightStash.splice(k,1);
   scene.remove(c.terrain);c.terrain.geometry.dispose();if(c.water){scene.remove(c.water);c.water.geometry.dispose();}
   const inC=(x,z)=>Math.floor(x/CS)===c.cx&&Math.floor(z/CS)===c.cz;
   for(let i=trees.length-1;i>=0;i--)if(trees[i].cid===key){removeTree(trees[i]);trees.splice(i,1);}
@@ -883,7 +893,7 @@ function streamChunks(budgetMs){
 function resetWorld(){
   for(const key of [...chunks.keys()])unloadChunk(key);
   for(const it of items)scene.remove(it.g);items.length=0;
-  for(const e of enemies)removeEnemy(e);enemies.length=0;
+  for(const e of enemies)removeEnemy(e);enemies.length=0;nightStash.length=0;
   for(const f of fires)scene.remove(f.g);fires.length=0;
   for(const p of projs)scene.remove(p.m);projs.length=0;
   OBm.clear();lastPC='';needList=[];if(vilReady)registerVillageColliders();
@@ -1077,7 +1087,7 @@ const pBlob=makeBlob();
 
 const SPAWN={x:0,z:0};
 const defeated=new Set();
-const P={x:.5,y:0,z:.5,vy:0,kx:0,kz:0,yaw:-Math.PI/2,r:.38,hp:12,maxHp:12,form:'basic',level:1,xp:0,won:false,
+const P={bed:true,sleepK:0,x:.5,y:0,z:.5,vy:0,kx:0,kz:0,yaw:-Math.PI/2,r:.38,hp:12,maxHp:12,form:'basic',level:1,xp:0,won:false,
   unlocked:{basic:true,fire:false,water:false,forest:false,rainbow:false},essLv:{fire:0,water:0,forest:0,rainbow:0},rb:null,rbK:1,onGround:false,atk:null,atkCd:0,invuln:0,dead:false,jelly:0,squash:0,pop:0,inWater:false,t:0,healAcc:0,healT:0,bosses:0,kills:0,moving:false,wasGround:true,spinA:0,burnT:0};
 P.y=groundTop(P.x,P.z,P.r);
 const xpNeed=l=>Math.round(10*Math.pow(l,1.5));
@@ -1321,6 +1331,31 @@ function buildSnakeKing(){const c=mk(),{sph,fs,cn,crown,put}=c;
 function buildHedgehog(){return quad({bc:0xb89070,belly:0xffe6cc,bw:.28,bh:.24,bl:.34,lh:.1,hr:.22,lw:.06,fc:0xe8b89a,ears:{t:'round',c:0xb89070,ic:0xffc0c8,s:.8},muz:0xffe6cc,nose:0x2a1a1a,
   ex:(c,d)=>{for(const z of [-.3,-.14,.02,.17])for(const x of (z<-.2||z>.1?[0]:[-.14,.14]).concat(z<-.2||z>.1?[]:[0]))c.cn(.075,.32,0x7a5236,x,d.by+.24,z,[-.5,0,-x*1.5]);
     for(const s of [-1,1])for(const z of [-.2,0,.15])c.cn(.07,.28,0x7a5236,s*.24,d.by+.1,z,[0,0,-s*.9]);}});}
+function ghostFx(c,op){for(const m of Object.values(c.mats)){m.transparent=true;m.opacity=op||.84;}return c;}
+function buildGhostBody(o){o=o||{};const c=mk(),{sph,fs,cn,face}=c,col=o.c||0xf2f4ff,sh=o.sh||0xd2d8f6;
+  sph(.34,.4,.32,col,0,.62,0);
+  for(let k=0;k<6;k++){const a=k/6*6.283;sph(.13,.2,.13,col,Math.cos(a)*.24,.2+.03*(k%2),Math.sin(a)*.22);}
+  sph(.26,.2,.24,sh,0,.28,0);
+  for(const s of [-1,1])sph(.09,.2,.09,col,s*.38,.55,.04,[0,0,s*.7]);
+  face(0,.7,0,.33,{es:.075,nose:false,ec:0x2c2a55});
+  fs(.07,.05,.03,0x2c2a55,0,.5,.3);
+  if(o.crown)c.crown(0,1.0,0,.4);
+  return ghostFx(c,.84);}
+function buildGhost(){return buildGhostBody();}
+function buildBigGhost(){return buildGhostBody({c:0xdfe6ff,sh:0xaab8ee,crown:true});}
+function buildWisp(){const c=mk(),{sph,fs,cn,face}=c;
+  sph(.34,.36,.34,0x8ff7e0,0,.52,0);sph(.25,.27,.25,0xd9fff6,0,.5,0);
+  cn(.15,.5,0x4fd0ff,0,.98,-.04);cn(.09,.34,0x9ffff0,.17,.88,0,[0,0,-.45]);cn(.09,.34,0x9ffff0,-.17,.88,0,[0,0,.45]);
+  face(0,.5,0,.25,{es:.065,nose:false,ec:0x0b3a44});
+  return ghostFx(c,.88);}
+function buildPumpGhost(){const c=mk(),{sph,fs,cn}=c;
+  sph(.3,.34,.28,0x5a3f8a,0,.38,0);for(let k=0;k<6;k++){const a=k/6*6.283;sph(.11,.16,.11,0x5a3f8a,Math.cos(a)*.22,.12,Math.sin(a)*.2);}
+  for(const s of [-1,1])sph(.08,.18,.08,0x5a3f8a,s*.34,.42,.05,[0,0,s*.6]);
+  sph(.36,.31,.34,0xff9a2a,0,.9,0);for(const s of [-1,1])sph(.1,.29,.3,0xe87818,s*.21,.9,.04);sph(.09,.29,.32,0xe87818,0,.9,.05);
+  cn(.05,.17,0x4a8a3a,0,1.22,0);sph(.1,.05,.05,0x3a8a3a,.1,1.22,0,[0,0,.5]);
+  for(const s of [-1,1])fs(.075,.1,.04,0xffe14a,s*.13,.95,.31);
+  fs(.17,.045,.04,0xffe14a,0,.8,.33);fs(.04,.05,.03,0xffe14a,-.07,.75,.33);fs(.04,.05,.03,0xffe14a,.07,.75,.33);
+  return ghostFx(c,.9);}
 function buildSheep(){return quad({bc:0xfffaf4,belly:0xffffff,bw:.4,bh:.36,bl:.44,lh:.28,hr:.23,lw:.065,hc:0x5a4a52,fc:0x4a3a42,ears:{t:'floppy',c:0x5a4a52,s:1},muz:0x6a5a62,nose:0x2a1a22,hz:.5,hy:.82,
   ex:(c,d)=>{for(const [x,y,z,r] of [[0,.2,0,.3],[-.2,.1,.15,.22],[.2,.1,.15,.22],[-.2,.1,-.2,.22],[.2,.1,-.2,.22],[0,.1,-.34,.24],[0,.14,.28,.24]])c.sph(r,r*.9,r,0xfffaf4,x,d.by+y+.12,z);
     c.sph(.14,.1,.12,0xfffaf4,0,d.hy+.2,d.hz-.02);}});}
@@ -1394,6 +1429,10 @@ const SP={
   snakeking:{n:'대왕뱀',tier:2,hp:44,spd:4.2,r:.75,h:2,aggro:11,style:'dash',range:7,wind:.5,dmg:3,hitR:1.6,dashSpd:14,dur:.55,rec:.9,hop:10,build:buildSnakeKing},
   boar:{n:'맷돼지',tier:2,hp:44,spd:4,r:.8,h:2.1,aggro:11,style:'dash',range:7.5,wind:.75,dmg:3,hitR:1.8,dashSpd:12.5,dur:.85,rec:1.1,hop:10,build:buildBoar},
   hedgehog:{n:'고슴도치',tier:0,hp:5,spd:3,r:.3,h:.8,aggro:6,style:'dash',range:2.6,wind:.4,dmg:1,hitR:1.1,dashSpd:8.5,dur:.4,rec:1,build:buildHedgehog},
+  ghost:{n:'유령',tier:0,hp:7,spd:2.7,r:.32,h:1.15,aggro:10,style:'dash',range:2.8,wind:.5,dmg:1,hitR:1.15,dashSpd:7.2,dur:.45,rec:1.1,ghost:true,build:buildGhost},
+  wisp:{n:'도깨비불',tier:0,hp:4,spd:3.9,r:.28,h:.95,aggro:11,style:'bite',range:1.3,wind:.28,dmg:1,hitR:1.25,rec:.8,ghost:true,build:buildWisp},
+  pumpghost:{n:'호박 유령',tier:1,hp:17,spd:2.9,r:.42,h:1.35,aggro:10,style:'pounce',range:3.6,wind:.5,dmg:2,hitR:1.35,leapV:7.5,rec:1.1,ghost:true,build:buildPumpGhost},
+  bigghost:{n:'왕 유령',tier:1,hp:36,spd:2.5,r:.55,h:2,aggro:11,style:'slam',range:2.7,wind:.75,dmg:3,hitR:2.7,rec:1.4,sc:1.7,ghost:true,build:buildBigGhost},
   skunk:{n:'스컹크',tier:0,hp:5,spd:3.4,r:.3,h:.9,aggro:7,style:'pounce',range:2.6,wind:.4,dmg:1,hitR:1.2,leapV:5.5,rec:.9,hop:4,build:buildSkunk},
   mole:{n:'두더지',tier:0,hp:5,spd:2.8,r:.3,h:.7,aggro:6,style:'bite',range:1.2,wind:.35,dmg:1,hitR:1.1,rec:.9,build:buildMole},
   duck:{n:'오리',tier:0,hp:4,spd:3,r:.32,h:1,aggro:7,style:'dash',range:2.8,wind:.4,dmg:1,hitR:1.1,dashSpd:8,dur:.4,rec:.9,hop:4,build:buildDuck},
@@ -1415,7 +1454,7 @@ const BEATS={water:'fire',fire:'forest',forest:'water'};
 const ELEM_PRIMARY={lion:'fire',stag:'forest',golem:'forest',toadking:'water',snakeking:'forest',gorilla:'forest',rhino:'fire',direwolf:'forest',croc:'water',dragon:'fire',fox:null,snail:'forest',scorpion:'fire',snake:'forest',penguin:'water',wolf:null,goat:'forest',camel:'fire',yeti:'water',scorpking:'fire',rabbit:null,squirrel:'forest',frog:'water',deer:'forest',pig:'fire',raccoon:'water',tiger:'fire',leopard:'water',bear:'forest',boar:'fire'};
 function elemFor(kind,x,z){const E=['fire','water','forest'],pr=ELEM_PRIMARY[kind];if(SP[kind].tier===2)return pr;
   const a=Math.floor(x*3),b=Math.floor(z*3),h=h01(a,b,11);if(pr&&h<.6)return pr;const o=pr?E.filter(k=>k!==pr):E;return o[Math.floor(h01(a,b,12)*o.length)%o.length];}
-function setElem(e,el){e.el=el;for(const m of e.mats){if(!m.userData.c0)m.userData.c0=m.color.clone();m.color.copy(m.userData.c0).lerp(ELC[el],.13);}}
+function setElem(e,el){e.el=el;for(const m of e.mats){if(!m.userData.c0)m.userData.c0=m.color.clone();m.color.copy(m.userData.c0).lerp(ELC[el],e.sp.ghost?.05:.13);}}
 function elemMult(att,e){if(att==='rainbow')return .8;let i=1;if(att&&att!=='basic'&&att!==e.el){if(BEATS[att]===e.el)i=0;else if(BEATS[e.el]===att)i=2;}
   return (e.sp.tier===2?[1,.6,.3]:[1,.75,.5])[i];}
 const ESSB={dmg:[1,1.2,1.4,1.6,1.8],cd:[1,.9,.8,.72,.65],rng:[1,1.1,1.2,1.3,1.4],heal:[1,1.2,1.4,1.6,1.8]};
@@ -1547,7 +1586,7 @@ function updateEnemy(e,dt){
   // 반영
   {const VS=vilNearest(e.x,e.z,VIL_B+(e.r||.4)+1);if(VS){const bx=e.x-VS.x,bz=e.z-VS.z,bd=Math.hypot(bx,bz),lim=VIL_B+(e.r||.4);
    if(bd<lim){const k=lim/(bd||1e-4);e.x=VS.x+bx*k;e.z=VS.z+bz*k;if(bd>lim-1.2)barrierFx(vils.get(VS.key),VS.x+bx/(bd||1)*VIL_B,VS.z+bz/(bd||1)*VIL_B);}}}
-  e.g.position.set(e.x,e.y,e.z);e.g.rotation.y=e.yaw;
+  e.g.position.set(e.x,e.y,e.z);e.g.rotation.y=e.yaw;if(sp.ghost)e.g.position.y=e.y+.45+.12*Math.sin(e.t*2.4);
   e.anim+=dt*(5+e.lastSpd*1.3);const amp=Math.min(1,e.lastSpd/2.5)*.7;
   e.legs.forEach((l,i)=>{l.rotation.x=Math.sin(e.anim+((i===1||i===2)?Math.PI:0))*amp;});
   const gy=groundTop(e.x,e.z,e.r);e.blob.position.set(e.x,gy+.03,e.z);e.blob.material.opacity=clamp(.32-(e.y-gy)*.08,.08,.32);
@@ -1595,7 +1634,7 @@ addEventListener('keydown',e=>{
     if(e.code==='Escape'||e.code==='KeyM'&&modal==='map'||e.code==='KeyB'&&modal==='bag'||(e.code==='KeyT'&&(modal==='talk'||modal==='warp')))closeModal();return;}
   if(!started||paused&&e.code!=='Escape'&&e.code!=='KeyP')return;
   if(e.code==='Digit1')changeForm('basic');else if(e.code==='Digit2')changeForm('fire');else if(e.code==='Digit3')changeForm('water');else if(e.code==='Digit4')changeForm('forest');
-  else if(e.code==='KeyM')openModal('map');
+  else if(e.code==='KeyM')openModal('map');else if(e.code==='KeyZ')startSleep();
   else if(e.code==='Digit5')changeForm('rainbow');else if(e.code==='Digit6')useQs(0);else if(e.code==='Digit7')useQs(1);else if(e.code==='Digit8')useQs(2);
   else if(e.code==='KeyB'){bagTab=1;openModal('bag');}else if(e.code==='KeyF')openShop();else if(e.code==='KeyR')quickHeal();else if(e.code==='KeyT')interactNear();
   else if(e.code==='Escape'||e.code==='KeyP')toggleMenu();});
@@ -1659,7 +1698,7 @@ function showWin(){$('winStat').textContent='레벨 '+P.level+' · 모은 젤리
 /* ===================== 저장 / 불러오기 ===================== */
 const SAVE_KEY='slime-adventure-save-v2';
 let lastSaved=0;
-function makeSave(){return {v:2,t:Date.now(),P:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,hp:P.hp,maxHp:P.maxHp,form:P.form,unlocked:P.unlocked,jelly:P.jelly,bosses:P.bosses,kills:P.kills,level:P.level,xp:P.xp,won:P.won,midCleared:P.midCleared,essLv:P.essLv,qs:P.qs,gold:P.gold,bag:P.bag,upg:P.upg,buffs:P.buffs,quests:P.quests,qNext:P.qNext,qDone:P.qDone,vq:P.vq,rb:P.rb,tod:ENV.tod,wt:W.type,wl:W.left},
+function makeSave(){return {v:2,t:Date.now(),P:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,hp:P.hp,maxHp:P.maxHp,form:P.form,unlocked:P.unlocked,jelly:P.jelly,bosses:P.bosses,kills:P.kills,level:P.level,xp:P.xp,won:P.won,midCleared:P.midCleared,essLv:P.essLv,qs:P.qs,gold:P.gold,bag:P.bag,upg:P.upg,buffs:P.buffs,quests:P.quests,qNext:P.qNext,qDone:P.qDone,vq:P.vq,rb:P.rb,bed:P.bed,tod:ENV.tod,wt:W.type,wl:W.left},
   deltas,defeated:[...defeated],explored:[...explored]};}
 const AUTH_KEY='slime-auth';
 let acct=null,curSlot=0,cloudInfo=null,cloudBusy=false;   // acct={token,id,nick}; curSlot 0=게스트(브라우저 저장), 1~3=계정 슬롯
@@ -1692,7 +1731,7 @@ function applySave(s){
   resetWorld();for(const k in deltas)delete deltas[k];Object.assign(deltas,s.deltas||{});
   const p=s.P;Object.assign(P,{hp:p.hp,maxHp:p.maxHp,form:p.form||'basic',level:p.level||1,xp:p.xp||0,jelly:p.jelly||0,bosses:p.bosses||0,kills:p.kills||0,won:!!p.won,yaw:p.yaw||0});
   P.unlocked=Object.assign({basic:true,fire:false,water:false,forest:false,rainbow:false},p.unlocked);
-  P.essLv=Object.assign({fire:0,water:0,forest:0,rainbow:0},p.essLv);for(const t of ['fire','water','forest','rainbow'])if(P.unlocked[t]&&!P.essLv[t])P.essLv[t]=1;P.rb=p.rb||null;if(typeof p.tod==='number')ENV.tod=p.tod;W.type=['rain','snow','wind'].includes(p.wt)?p.wt:'clear';W.left=p.wl>0?p.wl:80;W.k=W.type==='clear'?0:1;W.cover=0;
+  P.essLv=Object.assign({fire:0,water:0,forest:0,rainbow:0},p.essLv);for(const t of ['fire','water','forest','rainbow'])if(P.unlocked[t]&&!P.essLv[t])P.essLv[t]=1;P.rb=p.rb||null;P.bed=p.bed!==false;if(typeof p.tod==='number')ENV.tod=p.tod;ENV.night=isNightNow();nightStash.length=0;W.type=['rain','snow','wind'].includes(p.wt)?p.wt:'clear';W.left=p.wl>0?p.wl:80;W.k=W.type==='clear'?0:1;W.cover=0;
   P.qs=Array.isArray(p.qs)?p.qs.slice(0,3):['apple','potS','potL'];while(P.qs.length<3)P.qs.push(null);P.gold=p.gold||0;P.bag=Object.assign({apple:0,potS:0,potL:0,atk:0,def:0},p.bag);P.upg=Object.assign({fang:0,shell:0,boots:0},p.upg);P.buffs=Object.assign({atk:0,def:0},p.buffs);
   P.quests=Array.isArray(p.quests)?p.quests:[];P.qNext=p.qNext||0;P.qDone=p.qDone||0;P.vq=Object.assign({met:false,done:{},vis:['0,0']},p.vq);if(!Array.isArray(P.vq.vis))P.vq.vis=['0,0'];P.vq.done=Object.assign({elder:0,baker:0,hunter:0,kid:0,merchant:0},P.vq.done);fillQuests();refreshAll();
   cancelMid();P.midCleared=p.midCleared!==undefined?p.midCleared:Math.floor((p.level||1)/5)*5;
@@ -1704,7 +1743,7 @@ function applySave(s){
 function newGame(){
   for(const k in deltas)delete deltas[k];defeated.clear();explored.clear();resetWorld();
   Object.assign(P,{x:.5,z:.5,vy:0,kx:0,kz:0,yaw:-Math.PI/2,hp:12,maxHp:12,form:'basic',level:1,xp:0,won:false,jelly:0,bosses:0,kills:0,dead:false,atk:null,invuln:2});
-  P.unlocked={basic:true,fire:false,water:false,forest:false,rainbow:false};P.rb=null;ENV.tod=.375;W.type='clear';W.left=80;W.k=0;W.cover=0;cancelMid();P.midCleared=0;P.essLv={fire:0,water:0,forest:0,rainbow:0};resetEcon();refreshAll();
+  P.unlocked={basic:true,fire:false,water:false,forest:false,rainbow:false};P.rb=null;P.bed=true;ENV.night=false;ENV.tod=.375;W.type='clear';W.left=80;W.k=0;W.cover=0;cancelMid();P.midCleared=0;P.essLv={fire:0,water:0,forest:0,rainbow:0};resetEcon();refreshAll();
   syncLoad(2);P.y=groundTop(P.x,P.z,P.r)+.05;cam.tx=P.x;cam.ty=P.y;cam.tz=P.z;cam.yaw=-Math.PI/2;
   applyFormVisual('basic');refreshQuest();refreshXp();$('dead').classList.remove('show');
 }
@@ -1822,7 +1861,7 @@ function refreshAll(){$('gold').textContent='💰 '+P.gold;refreshQBox();if(moda
   renderQs();}
 // --- 모달 (가방 / 상점) ---
 let modal=null,bagTab=1,shopTab=1;
-function openModal(name){if(!started||P.dead)return;if(paused&&!modal)return;modal=name;paused=true;
+function openModal(name){if(!started||P.dead||SLP.on)return;if(paused&&!modal)return;modal=name;paused=true;
   $('bagM').classList.toggle('show',name==='bag');$('shopM').classList.toggle('show',name==='shop');$('talkM').classList.toggle('show',name==='talk');$('warpM').classList.toggle('show',name==='warp');$('mapM').classList.toggle('show',name==='map');
   if(name==='bag')renderBag();else if(name==='shop')renderShop();else if(name==='warp')renderWarp();else if(name==='map')openMap();else renderTalk();}
 function closeModal(){if(!modal)return;modal=null;paused=false;$('bagM').classList.remove('show');$('shopM').classList.remove('show');$('talkM').classList.remove('show');$('warpM').classList.remove('show');$('mapM').classList.remove('show');mapJob++;canvas.focus();}
@@ -1832,6 +1871,7 @@ function renderBag(){
   $('bTab1').classList.toggle('on',bagTab===1);$('bTab2').classList.toggle('on',bagTab===2);let h='';
   if(bagTab===1){h+=statLines();
     for(const k of ITEM_ORDER){const n=P.bag[k]||0;h+=`<div class="irow${n?'':' dim'}"><div class="ic">${IT[k].ic}</div><div class="tx"><b>${IT[k].n}</b> ×${n}<small>${IT[k].d}</small><small>퀵슬롯: ${[0,1,2].map(i=>`<button class="btn ${P.qs[i]===k?'':'gray'}" style="padding:1px 9px;margin:0 2px;font-size:12px" data-qs="${k}:${i}">${6+i}</button>`).join('')}</small></div><button class="btn blue" data-use="${k}" ${n?'':'disabled'}>사용</button></div>`;}
+    h+=`<div class="irow${P.bed?'':' dim'}"><div class="ic">🛏️</div><div class="tx"><b>짚 침대</b> ×${P.bed?1:0}<small>밤(19:30~05:30)에 누워 자면 아침이 되고 체력이 가득 차요 · 없어지지 않아요 · 단축키 Z</small></div><button class="btn blue" data-sleep="1">😴 잠자기</button></div>`;
     h+='<div class="sub" style="margin-top:8px">🛠 장비 강화 <span style="opacity:.7">(상점에서 구매)</span></div>';
     for(const k in UPG){const u=UPG[k],l=P.upg[k];h+=`<div class="irow"><div class="ic">${u.ic}</div><div class="tx"><b>${u.n}</b> Lv.${l}/${u.max}<small>${u.d}</small></div></div>`;}
     if(P.buffs.atk>0||P.buffs.def>0)h+=`<div class="sub">효과 중: ${P.buffs.atk>0?'⚔️ 공격 부스터 '+Math.ceil(P.buffs.atk)+'초 ':''}${P.buffs.def>0?'🛡️ 방어 부적 '+Math.ceil(P.buffs.def)+'초':''}</div>`;
@@ -1855,7 +1895,7 @@ function renderShop(){
     for(const k of ITEM_ORDER){const n=P.bag[k]||0;h+=`<div class="irow${n?'':' dim'}"><div class="ic">${IT[k].ic}</div><div class="tx"><b>${IT[k].n}</b> ×${n}<small>개당 ${IT[k].sell}💰</small></div><button class="btn gray" data-sell="${k}:1" ${n?'':'disabled'}>1개 판매</button></div>`;}
   }
   $('shopBody').innerHTML=h;}
-$('bagBody').addEventListener('click',e=>{const b=e.target.closest('[data-use]');if(b){useItem(b.dataset.use);return;}
+$('bagBody').addEventListener('click',e=>{if(e.target.closest('[data-sleep]')){closeModal();startSleep();return;}const b=e.target.closest('[data-use]');if(b){useItem(b.dataset.use);return;}
   const q=e.target.closest('[data-qs]');if(q){const [k,i]=q.dataset.qs.split(':');P.qs=P.qs.map((x,j)=>j===+i?(x===k?null:k):(x===k?null:x));refreshAll();}});
 $('shopBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.dataset.buy)buy(b.dataset.buy);else if(b.dataset.upg)buyUpg(b.dataset.upg);
@@ -2239,7 +2279,7 @@ function pushable(mvx,mvz,dt){
   const ax=Math.abs(mvx)>=Math.abs(mvz),sx=ax?Math.sign(mvx):0,sz=ax?0:Math.sign(mvz);
   const o=OBget(Math.floor(P.x+sx*(P.r+.14+Math.hypot(mvx,mvz)*(dt||0))),Math.floor(P.z+sz*(P.r+.14+Math.hypot(mvx,mvz)*(dt||0))));
   if(o&&!o.dead&&!o.tree&&o.type==='crate'&&o.h===1&&!o.slide)return {o,sx,sz};return null;}
-function startAttack(){
+function startAttack(){if(P.sleeping)return;
   if(P.dead||P.atkCd>0||P.atk||!started)return;
   const f=P.form;P.atkCd=FORMS[f].cd*(f==='basic'?1:eb('cd',f));P.atk={type:f,t:0,hit:new Set(),dx:Math.sin(P.yaw),dz:Math.cos(P.yaw),dur:f==='fire'?.4:f==='water'?.18:f==='forest'?1.15:f==='rainbow'?.9:.32,burst:false};
   if(f==='water'){shoot();sfx('water');}else if(f==='fire'){sfx('fire');P.vy=Math.max(P.vy,3);}else if(f==='forest'){sfx('spin');P.spinA=0;}else if(f==='rainbow'){sfx('essence');}else{sfx('slam');P.vy=5;P.onGround=false;}
@@ -2365,7 +2405,7 @@ function updateSlimeVisual(dt){
   let sy=1;if(!P.onGround&&!P.inWater)sy=1+clamp(P.vy*.025,-.18,.28);else if(P.moving)sy=1+.07*Math.sin(P.t*16);
   if(P.inWater)sy=1+.06*Math.sin(P.t*5);
   sy-=P.squash*.5;P.squash*=Math.exp(-7*dt);if(P.pop>0){P.pop-=dt;sy+=Math.sin(P.pop*24)*.28;}
-  const sxz=1/Math.sqrt(Math.max(.5,sy));const rk=P.form==='rainbow'?(P.rbK||1):1;slime.sq.scale.set(sxz*rk,sy*rk,sxz*rk);
+  const sxz=1/Math.sqrt(Math.max(.5,sy));const rk=P.form==='rainbow'?(P.rbK||1):1;const sl=P.sleepK||0;slime.sq.scale.set(sxz*rk*(1+.3*sl),sy*rk*(1-.45*sl),sxz*rk*(1+.3*sl));
   if(P.form==='rainbow'){const tt=performance.now()/1000;rbColor(tt,_rbA);const pulse=.5+.25*Math.sin(tt*7);
     slime.outer.color.copy(_rbA);slime.outer.emissive.copy(_rbA).multiplyScalar(pulse);slime.coreM.color.copy(_rbA).lerp(_rbB.setHex(0xffffff),.55);
     slime.rbHalo.material.color.copy(_rbA);slime.rbGlow.material.color.copy(_rbA);slime.rbGlow.material.opacity=.16+.1*Math.sin(tt*5);slime.rbHalo.position.y=1.16+.04*Math.sin(tt*4);
@@ -2521,6 +2561,7 @@ function updateCamera(dt){
   camera.lookAt(cam.tx,cam.ty+.9,cam.tz);
 }
 $('tr').addEventListener('click',()=>openModal('map'));
+$('sleepB').addEventListener('click',()=>startSleep());
 $('mapX').addEventListener('click',closeModal);$('mapZp').addEventListener('click',()=>mapZoom(1));$('mapZm').addEventListener('click',()=>mapZoom(-1));
 $('mapM').addEventListener('wheel',e=>{if(modal==='map'){e.preventDefault();mapZoom(e.deltaY<0?1:-1);}},{passive:false});
 {let pd=0;const mw=$('mapWrap'),dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
@@ -2694,6 +2735,59 @@ function newWeather(announce){const prev=W.type;W.type=pickWeather(prev);W.k=0;W
   if(announce===false)return;
   const msg={clear:'☀️ 날씨가 맑아졌어요',rain:'🌧️ 비가 내리기 시작했어요! 불 슬라임은 체력이 계속 줄어요 (나무 아래·마을·모닥불 곁은 안전해요, 사막은 비가 안 와요)',snow:'❄️ 눈이 내려요! 땅에 눈이 쌓이고 이동속도가 50% 느려져요. 불 슬라임은 체력이 줄어요 (사막 제외)',wind:'🌬️ 강한 바람이 불어요! 불 슬라임의 공격력이 20% 올라가요'}[W.type];
   toast(msg,W.type==='clear'?2.5:5);}
+function poof(e){emit(e.x,e.y+e.sp.h*.5,e.z,14,e.sp.ghost?0xdfe6ff:0xffffff,{spd:2.4,up:2.2,life:.7,size:.28,grav:-1});}
+function onNightChange(night){
+  if(night){
+    for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];if(e.dead||!e.spec||e.guard||e.boss||e.mid||e.sp.ghost)continue;
+      nightStash.push({sp:e.spec,i:e.idx,key:e.cid});poof(e);removeEnemy(e);enemies.splice(i,1);}
+    ENV.gT=0;
+  }else{
+    for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];if(!e.dead&&e.ghostN){poof(e);removeEnemy(e);enemies.splice(i,1);}}
+    for(const s of nightStash){if(!chunks.has(s.key))continue;const D=deltas[s.key];if(D&&D.en.includes(s.i))continue;
+      const e=spawnSpecEnemy(s.sp,s.i,s.key);emit(e.x,e.y+.5,e.z,8,0xffffff,{spd:1.6,up:1.8,life:.5,size:.2});}
+    nightStash.length=0;
+  }
+}
+const GHOST_MAX=9;
+function spawnGhost(){const a=Math.random()*6.283,d=rand(16,30),x=P.x+Math.cos(a)*d,z=P.z+Math.sin(a)*d,ix=Math.floor(x),iz=Math.floor(z);
+  if(gWet(ix,iz)||gH(ix,iz)<=WL||inVil(x,z)||vilNearest(x,z,VIL_B+4)||OBget(ix,iz))return null;
+  const r=Math.random(),kind=r<.42?'ghost':r<.7?'wisp':r<.9?'pumpghost':'bigghost';
+  const e=spawnEnemy(kind,x,z);e.ghostN=true;e.wander=12;emit(x,e.y+.6,z,12,0xdfe6ff,{spd:1.8,up:1.8,life:.7,size:.26,grav:-1});return e;}
+function updateGhosts(dt){if(!ENV.night||SLP.on)return;ENV.gT=(ENV.gT||0)-dt;if(ENV.gT>0)return;ENV.gT=1.1;
+  let n=0;for(const e of enemies){if(e.dead||!e.ghostN)continue;n++;if(Math.hypot(e.x-P.x,e.z-P.z)>58&&e.state==='idle'){removeEnemy(e);n--;}}
+  if(n<GHOST_MAX)spawnGhost();}
+/* ----- 잠자기 ----- */
+const SLP={on:false,t:0,bed:null,applied:false};
+function makeBedMesh(){const c=mk(),{bx,sph}=c;
+  bx(1.7,.16,1.2,0xe0b94a,0,.08,0);for(let k=0;k<7;k++)bx(1.7,.03,.07,0xb98a2c,0,.17,-.51+k*.17);
+  bx(1.8,.12,.07,0x8a5a2a,0,.1,.62);bx(1.8,.12,.07,0x8a5a2a,0,.1,-.62);bx(.07,.12,1.3,0x8a5a2a,.88,.1,0);bx(.07,.12,1.3,0x8a5a2a,-.88,.1,0);
+  sph(.3,.12,.24,0xfff4f6,-.5,.27,0);bx(.8,.05,1.0,0xff9db5,.35,.2,0);
+  addOutlines(c.g,.05);return c.g;}
+function canSleep(){
+  if(!started||P.dead||paused||SLP.on)return false;
+  if(!P.bed){toast('침대가 없어요',1.8);return false;}
+  if(!ENV.night){toast('🛏 밤(19:30~05:30)에만 잘 수 있어요',2.2);return false;}
+  for(const e of enemies){if(e.dead||e.state==='idle')continue;if(Math.hypot(e.x-P.x,e.z-P.z)<14){toast('근처에 몬스터가 있어서 잘 수 없어요! (마을은 안전해요)',2.6);return false;}}
+  if(P.inWater||isWetAt(P.x,P.z)){toast('물 위에서는 잘 수 없어요',2);return false;}
+  return true;}
+function startSleep(){if(!canSleep())return;
+  SLP.on=true;SLP.t=0;SLP.applied=false;P.sleeping=true;P.invuln=99;P.atk=null;P.kx=P.kz=0;
+  const g=makeBedMesh();g.position.set(P.x,P.y,P.z);g.rotation.y=P.yaw+Math.PI/2;g.scale.setScalar(.01);scene.add(g);SLP.bed=g;sfx('pick');
+  $('sleepB').style.display='none';}
+function updateSleep(dt){
+  SLP.t+=dt;const t=SLP.t,fade=$('sleepFade');
+  if(SLP.bed){SLP.bed.scale.setScalar(Math.min(1,.01+t*2.2));SLP.bed.position.set(P.x,P.y,P.z);}
+  P.sleepK+=((t<3.1?1:0)-P.sleepK)*Math.min(1,dt*6);P.vy=0;P.kx=P.kz=0;
+  if(t<2.4&&Math.random()<dt*2.2)floatText('Z',P.x+rand(-.2,.4),P.y+1.1,P.z,'#cfe4ff');
+  let op=0;if(t>1.5&&t<2.5)op=t-1.5;else if(t>=2.5&&t<3.4)op=1;else if(t>=3.4&&t<4.4)op=1-(t-3.4);
+  fade.style.opacity=op;
+  if(t>=2.5&&!SLP.applied){SLP.applied=true;
+    ENV.tod=.262;W.type='clear';W.left=rand(60,120);W.k=0;W.cover=0;SNOWU.uSnow.value=0;ENV.night=false;lastPhase='dawn';
+    onNightChange(false);P.hp=P.maxHp;P.healAcc=0;applyEnvVisual();updateEnvUI(ENV.tod*24,'dawn',false);
+    $('sleepTx').textContent='☀️ 좋은 아침이에요! 체력이 가득 찼어요';fade.classList.add('txt');refreshAll();autosave();}
+  if(t>=3.5)fade.classList.remove('txt');
+  if(t>=4.4){SLP.on=false;P.sleeping=false;P.sleepK=0;P.invuln=1.5;fade.style.opacity=0;if(SLP.bed){scene.remove(SLP.bed);SLP.bed=null;}toast('🛏 푹 잤어요! 몬스터들이 돌아왔어요',3);}
+}
 function wxShelter(){
   if(inVil(P.x,P.z))return true;
   for(const f of fires)if(Math.hypot(f.x-P.x,f.z-P.z)<3.6&&(f.kind!=='camp'||f.fuel>.3))return true;
@@ -2719,8 +2813,10 @@ function updateEnv(dt){
         if(!W.warned){W.warned=true;toast('🔥 불 슬라임이 '+(rainK>snowK?'비':'눈')+'에 젖어 체력이 줄어요! 나무 아래·모닥불 곁·마을로 피하세요',4);}}}
   }else P.wxT=0;
   const hr=ENV.tod*24,ph=hr>=5.5&&hr<7.5?'dawn':hr>=7.5&&hr<17?'day':hr>=17&&hr<19.5?'dusk':'night';
-  if(lastPhase&&ph!==lastPhase){if(ph==='dawn')toast('🌅 해가 떠올라요',2.5);else if(ph==='dusk')toast('🌇 해가 지고 있어요',2.5);else if(ph==='night')toast('🌙 밤이 되었어요',2.5);}
+  if(lastPhase&&ph!==lastPhase){if(ph==='dawn')toast('🌅 해가 떠올라요',2.5);else if(ph==='dusk')toast('🌇 해가 지고 있어요',2.5);else if(ph==='night')toast('🌙 밤이 되었어요! 일반 몬스터는 사라지고 유령이 나타나요 · Z: 침대에서 잠자기',5);}
   lastPhase=ph;
+  {const nt=isNightNow();if(nt!==ENV.night){ENV.night=nt;onNightChange(nt);}}
+  updateGhosts(dt);
   envUiT-=dt;if(envUiT<=0){envUiT=.5;updateEnvUI(hr,ph,desert);}
   applyEnvVisual();
 }
@@ -2757,12 +2853,14 @@ function updateEnvUI(hr,ph,desert){
     if(desert||W.loc<.5)hints.push('🏜️ 사막은 '+wi.n+'이 없어요');
     else{if(P.form==='fire')hints.push('🔥 체력 감소 (지붕·모닥불·마을 안전)');if(W.type==='snow')hints.push('🐌 이동속도 -50%');}}
   if(W.type==='wind'&&act>=.5)hints.push('🔥 불 슬라임 공격력 +20%');
+  if(ENV.night&&P.bed)hints.push('🛏 Z: 침대에서 잠자기');
+  const sb=$('sleepB');if(sb)sb.style.display=(ENV.night&&P.bed&&!SLP.on)?'block':'none';
   const el=$('env');if(el)el.innerHTML=s+(hints.length?'<small>'+hints.join('<br>')+'</small>':'');
 }
 function frame(now){
   requestAnimationFrame(frame);
   let dt=Math.min(.05,(now-last)/1000);last=now;
-  if(started&&!paused){updatePlayer(dt);updateEcon(dt);updateEnv(dt);updateWorld(dt);updateSlimeVisual(dt);saveT+=dt;if(saveT>45){saveT=0;autosave();}}
+  if(started&&!paused){if(SLP.on)updateSleep(dt);else{updatePlayer(dt);updateEcon(dt);updateEnv(dt);updateWorld(dt);}updateSlimeVisual(dt);saveT+=dt;if(saveT>45){saveT=0;autosave();}}
   else if(!started){P.t+=dt;cam.yaw+=dt*.12;}
   if(!paused)updateParticles(dt);
   streamChunks(started?5:12);
@@ -2840,7 +2938,7 @@ $('contBtn').addEventListener('click',()=>{$('win').classList.remove('show');});
 requestAnimationFrame(frame);
 // 디버그/테스트용
 window.__game={projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
-  start:()=>$('startBtn').click(),ENV,W,updateEnv,newWeather,openMap,rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
+  start:()=>$('startBtn').click(),ENV,W,SLP,nightStash,startSleep,updateSleep,spawnGhost,onNightChange,isNightNow,updateEnv,newWeather,openMap,rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
 })();
 </script>
 </body>
