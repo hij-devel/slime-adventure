@@ -254,7 +254,7 @@ body.touch .ft{font-size:15px}
 
 <div id="win" class="ov"><div class="card panel">
   <h1>🏆 숲의 영웅 슬라임!</h1>
-  <p>호랑이, 표범, 곰, 맷돼지를 모두 물리치고 숲에 평화를 되찾았어요.</p>
+  <p>무시무시한 보스 몬스터 4마리를 모두 물리치고 숲에 평화를 되찾았어요.</p>
   <p id="winStat"></p>
   <button class="btn" id="contBtn">계속 모험하기</button></div></div>
 
@@ -338,7 +338,12 @@ function region(rx,rz){
     const off=(k,rx_)=>forced?(rx_===0?34+R(k)*7:23+R(k)*7):22+R(k)*19;
     const L={x:Math.floor(rx*REG+off(2,rx)),z:Math.floor(rz*REG+off(3,rz)),id:key,h:5};
     L.kind=forced?LAIR_KINDS[(rx===0?1:0)+(rz===0?2:0)]:LAIR_KINDS[Math.floor(R(4)*4)];
-    if(!forced){const B=biome(L.x+.5,L.z+.5);if(B.d>.5)L.kind='scorpking';else if(B.s>.5)L.kind='yeti';}
+    if(!forced){const B=biome(L.x+.5,L.z+.5);
+      if(B.d>.5)L.kind='scorpking';else if(B.s>.5)L.kind='yeti';
+      else{let wet=false;for(let a=0;a<8&&!wet;a++)if(waterMargin(L.x+Math.cos(a*.785)*11,L.z+Math.sin(a*.785)*11)<-.01)wet=true;
+        if(Math.hypot(L.x,L.z)>150&&R(6)<.16)L.kind='dragon';
+        else if(wet&&R(7)<.4)L.kind='croc';
+        else L.kind=['boar','tiger','bear','leopard','gorilla','rhino','direwolf'][Math.floor(R(8)*7)];}}
     L.h=clamp(Math.round(baseF(L.x+.5,L.z+.5)),5,8);r.lair=L;
   }
   if(R(10)<.6){const x=Math.floor(rx*REG+10+R(11)*44),z=Math.floor(rz*REG+10+R(12)*44);
@@ -938,6 +943,36 @@ function buildYeti(){const c=mk(),{bx,leg}=c;
     bx(.12,.5,.12,0xeaf6ff,s*.35,3.0,.6);});
   leg(-.4,0,.5,.95,0xc4d6e6);leg(.4,0,.5,.95,0xc4d6e6);return c;}
 
+function buildGorilla(){const c=mk(),{bx,leg}=c;
+  bx(1.5,1.5,1.0,0x3a3d44,0,2.2,0);bx(1.0,.9,.1,0x8a8f98,0,2.0,.52);bx(1.3,.5,.9,0x4a4e57,0,3.05,.1);bx(1.1,.2,.8,0xaab0b8,0,2.98,-.1);
+  bx(.8,.8,.7,0x2c2e34,0,3.0,.65);bx(.6,.4,.3,0x6a6f78,0,2.9,.95);bx(.74,.12,.14,0x1a1b1f,0,3.25,.98);
+  [-1,1].forEach(s=>{bx(.1,.1,.05,0xffd23a,s*.2,3.1,1.02);bx(.12,.12,.04,0x151515,s*.1,2.9,1.12);bx(.4,.4,.5,0x3a3d44,s*.9,3.0,0);});
+  leg(-.95,.15,.42,1.6,0x2c2e34);leg(.95,.15,.42,1.6,0x2c2e34);leg(-.4,-.3,.42,.95,0x2c2e34);leg(.4,-.3,.42,.95,0x2c2e34);return c;}
+function buildRhino(){const c=mk(),{bx,leg}=c;
+  bx(1.3,1.2,2.2,0x8a8f98,0,1.55,0);bx(1.34,.2,.2,0x6f747c,0,1.7,.4);bx(1.34,.2,.2,0x6f747c,0,1.4,-.4);bx(1.1,.9,.8,0x969ba4,0,1.45,1.35);bx(.7,.6,.9,0x9ea3ac,0,1.1,1.9);
+  bx(.22,.7,.22,0xf0e6c8,0,1.75,2.2);bx(.16,.3,.16,0xf0e6c8,0,1.55,1.8);
+  [-1,1].forEach(s=>{bx(.18,.3,.1,0x6f747c,s*.42,2.0,1.1);bx(.06,.06,.04,EYE,s*.46,1.6,1.7);});bx(.14,.14,.5,0x6f747c,0,1.6,-1.3);
+  leg(-.45,.8,.4,.9,0x6f747c);leg(.45,.8,.4,.9,0x6f747c);leg(-.45,-.8,.4,.9,0x6f747c);leg(.45,-.8,.4,.9,0x6f747c);return c;}
+function buildDirewolf(){const c=mk(),{bx,leg}=c;
+  bx(.95,.95,1.9,0x3a3f4c,0,1.35,0);bx(.8,.7,.7,0x5a6070,0,1.5,.7);bx(.85,.85,.8,0x434958,0,1.8,1.3);bx(.46,.38,.55,0x6a7080,0,1.6,1.8);bx(.18,.13,.08,0x111,0,1.76,2.08);
+  [-1,1].forEach(s=>{bx(.18,.34,.12,0x2c303a,s*.28,2.35,1.15);bx(.1,.1,.06,0xff3b3b,s*.24,1.92,1.7);bx(.06,.18,.05,0xfff,s*.12,1.52,2.06);});
+  for(let k=0;k<6;k++)bx(.12,.28,.2,0xaab4c8,0,2.0-k*.02,.4-k*.34);
+  bx(.26,.26,.9,0x2c303a,0,1.5,-1.3);bx(.24,.24,.4,0x8a92a4,0,1.38,-1.9);
+  leg(-.32,.7,.26,.85,0x2c303a);leg(.32,.7,.26,.85,0x2c303a);leg(-.32,-.7,.26,.85,0x2c303a);leg(.32,-.7,.26,.85,0x2c303a);return c;}
+function buildCroc(){const c=mk(),{bx,leg}=c;
+  bx(1.1,.55,2.2,0x4e7a3a,0,.7,0);bx(.9,.14,2.0,0xc8d49a,0,.42,0);for(let k=0;k<6;k++)bx(.18,.14,.18,0x34592a,(k%2?-1:1)*.2,1.02,-.8+k*.35);
+  bx(.8,.4,.9,0x58863f,0,.72,1.5);bx(.62,.28,1.0,0x5f8f44,0,.6,2.2);for(let k=0;k<5;k++){bx(.05,.1,.05,0xffffff,-.28,.46,1.8+k*.18);bx(.05,.1,.05,0xffffff,.28,.46,1.8+k*.18);}
+  [-1,1].forEach(s=>{bx(.2,.18,.2,0x58863f,s*.26,1.0,1.4);bx(.08,.08,.05,0xffd23a,s*.26,1.04,1.52);bx(.04,.06,.04,0x111,s*.26,1.04,1.55);});
+  bx(.8,.4,1.0,0x4e7a3a,0,.62,-1.5);bx(.55,.3,1.0,0x4a7236,0,.5,-2.4);bx(.3,.2,.9,0x46692f,0,.4,-3.2);
+  leg(-.62,.8,.3,.4,0x3f6a30);leg(.62,.8,.3,.4,0x3f6a30);leg(-.62,-.8,.3,.4,0x3f6a30);leg(.62,-.8,.3,.4,0x3f6a30);return c;}
+function buildDragon(){const c=mk(),{bx,leg}=c;
+  bx(1.3,1.2,2.4,0xc0392b,0,1.8,0);bx(1.0,.2,2.0,0xf1c40f,0,1.25,.05);bx(.5,.9,.5,0xc0392b,0,2.45,1.35);bx(.8,.7,.9,0xd44a3a,0,3.0,1.75);bx(.55,.4,.5,0xe25a48,0,2.85,2.35);
+  [-1,1].forEach(s=>{bx(.1,.5,.1,0xf5ecd0,s*.3,3.6,1.5);bx(.08,.08,.3,0xf5ecd0,s*.3,3.85,1.35);bx(.12,.1,.06,0xffe14a,s*.28,3.1,2.12);bx(.06,.08,.05,0x111,s*.28,3.1,2.15);
+    bx(.08,1.3,1.1,0x8e2a20,s*.9,2.9,-.2);bx(.08,.9,1.4,0x8e2a20,s*1.2,3.5,-.4);bx(.08,.5,1.0,0x8e2a20,s*1.55,3.9,-.5);});
+  for(let k=0;k<6;k++)bx(.14,.26,.2,0x8e2a20,0,2.55,.9-k*.34);
+  bx(.5,.5,1.0,0xc0392b,0,1.6,-1.6);bx(.34,.34,1.0,0xb0382a,0,1.45,-2.5);bx(.4,.4,.5,0xf39c12,0,1.4,-3.15);
+  leg(-.45,.8,.36,.95,0x8e2a20);leg(.45,.8,.36,.95,0x8e2a20);leg(-.45,-.8,.36,.95,0x8e2a20);leg(.45,-.8,.36,.95,0x8e2a20);return c;}
+
 const SP={
   rabbit:{n:'토끼',tier:0,hp:3,spd:3.4,r:.3,h:1.2,aggro:7,style:'bite',range:1.1,wind:.35,dmg:1,hitR:1.1,rec:.9,hop:5,build:buildRabbit},
   squirrel:{n:'다람쥐',tier:0,hp:3,spd:4,r:.28,h:1.2,aggro:8,style:'bite',range:1.1,wind:.3,dmg:1,hitR:1.05,rec:.8,hop:5,build:buildSquirrel},
@@ -958,6 +993,11 @@ const SP={
   camel:{n:'낙타',tier:1,hp:16,spd:3.2,r:.6,h:3.2,aggro:8,style:'dash',range:4.2,wind:.6,dmg:2,hitR:1.4,dashSpd:9.5,dur:.5,rec:1.1,build:buildCamel},
   yeti:{n:'설인',tier:2,hp:60,spd:3.6,r:.9,h:3.2,aggro:10,style:'slam',range:3.4,wind:.9,dmg:4,hitR:3.6,rec:1.1,hop:10,build:buildYeti},
   scorpking:{n:'전갈왕',tier:2,hp:46,spd:4.2,r:.85,h:2.4,aggro:11,style:'pounce',range:6,wind:.6,dmg:3,hitR:1.9,leapV:8,rec:.9,hop:10,sc:2.7,build:buildScorpion},
+  gorilla:{n:'고릴라',tier:2,hp:52,spd:3.8,r:.9,h:3.4,aggro:10,style:'slam',range:3.2,wind:.85,dmg:4,hitR:3.4,rec:1.1,hop:10,build:buildGorilla},
+  rhino:{n:'코뿔소',tier:2,hp:56,spd:3.4,r:.95,h:2.6,aggro:10,style:'dash',range:8,wind:.85,dmg:4,hitR:1.9,dashSpd:13,dur:.9,rec:1.2,hop:10,build:buildRhino},
+  direwolf:{n:'늑대왕',tier:2,hp:40,spd:5.6,r:.75,h:2.7,aggro:12,style:'pounce',range:6.5,wind:.45,dmg:3,hitR:1.7,leapV:9,rec:.8,hop:10,build:buildDirewolf},
+  croc:{n:'악어왕',tier:2,hp:48,spd:3.6,r:.8,h:1.4,aggro:10,style:'dash',range:7,wind:.7,dmg:3,hitR:1.7,dashSpd:13.5,dur:.55,rec:1.1,hop:10,build:buildCroc},
+  dragon:{n:'화염룡',tier:2,hp:72,spd:4.4,r:.85,h:4,aggro:12,style:'pounce',range:7.5,wind:.7,dmg:5,hitR:2.3,leapV:9,rec:1,hop:10,sc:1.1,build:buildDragon},
   boar:{n:'맷돼지',tier:2,hp:44,spd:4,r:.8,h:2.1,aggro:11,style:'dash',range:7.5,wind:.75,dmg:3,hitR:1.8,dashSpd:12.5,dur:.85,rec:1.1,hop:10,build:buildBoar}
 };
 const enemies=[];
@@ -965,7 +1005,7 @@ const ringMat=new THREE.MeshBasicMaterial({color:0xff2a1a,transparent:true,opaci
 /* ===================== 속성 (불 > 씨앗 > 물 > 불) / 정수 단계 ===================== */
 const EICON={fire:'🔥',water:'💧',forest:'🌱'},ELC={fire:new THREE.Color(0xff3a1a),water:new THREE.Color(0x2f7cff),forest:new THREE.Color(0x33c243)};
 const BEATS={water:'fire',fire:'forest',forest:'water'};
-const ELEM_PRIMARY={fox:null,snail:'forest',scorpion:'fire',snake:'forest',penguin:'water',wolf:null,goat:'forest',camel:'fire',yeti:'water',scorpking:'fire',rabbit:null,squirrel:'forest',frog:'water',deer:'forest',pig:'fire',raccoon:'water',tiger:'fire',leopard:'water',bear:'forest',boar:'fire'};
+const ELEM_PRIMARY={gorilla:'forest',rhino:'fire',direwolf:'forest',croc:'water',dragon:'fire',fox:null,snail:'forest',scorpion:'fire',snake:'forest',penguin:'water',wolf:null,goat:'forest',camel:'fire',yeti:'water',scorpking:'fire',rabbit:null,squirrel:'forest',frog:'water',deer:'forest',pig:'fire',raccoon:'water',tiger:'fire',leopard:'water',bear:'forest',boar:'fire'};
 function elemFor(kind,x,z){const E=['fire','water','forest'],pr=ELEM_PRIMARY[kind];if(SP[kind].tier===2)return pr;
   const a=Math.floor(x*3),b=Math.floor(z*3),h=h01(a,b,11);if(pr&&h<.6)return pr;const o=pr?E.filter(k=>k!==pr):E;return o[Math.floor(h01(a,b,12)*o.length)%o.length];}
 function setElem(e,el){e.el=el;for(const m of e.mats){if(!m.userData.c0)m.userData.c0=m.color.clone();m.color.copy(m.userData.c0).lerp(ELC[el],.3);}}
@@ -1183,7 +1223,7 @@ $('snd').addEventListener('pointerdown',e=>{e.stopPropagation();toggleMute();});
 /* ===================== 퀘스트 / HUD ===================== */
 const DIRS=['북','북동','동','남동','남','남서','서','북서'];
 const dirText=(dx,dz)=>{const a=Math.atan2(dx,-dz),i=((Math.round(a/(Math.PI/4))%8)+8)%8;return DIRS[i]+'쪽 '+Math.round(Math.hypot(dx,dz))+'m';};
-const KIND_N={boar:'맷돼지',tiger:'호랑이',bear:'곰',leopard:'표범',yeti:'설인',scorpking:'전갈왕'};
+const KIND_N={gorilla:'고릴라',rhino:'코뿔소',direwolf:'늑대왕',croc:'악어왕',dragon:'화염룡',boar:'맷돼지',tiger:'호랑이',bear:'곰',leopard:'표범',yeti:'설인',scorpking:'전갈왕'};
 function nearestLair(){let best=null,bd=1e9;const rx=Math.floor(P.x/REG),rz=Math.floor(P.z/REG);
   for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const L=region(rx+a,rz+b).lair;if(!L||defeated.has(L.id))continue;const d=Math.hypot(L.x-P.x,L.z-P.z);if(d<bd){bd=d;best=L;}}return best;}
 function refreshQuest(){
@@ -1569,7 +1609,7 @@ function updateSlimeVisual(dt){
 /* ===================== 중간보스 (5레벨마다) ===================== */
 P.midCleared=0;
 let midBoss=null,midWait=0,midTouchT=0;const fadeWalls=[];
-const MID_KINDS=['boar','tiger','bear','leopard'];
+const MID_KINDS=['boar','tiger','bear','leopard','gorilla','rhino','direwolf','croc'];
 const needMid=()=>Math.floor(P.level/5)*5>P.midCleared;
 const wallTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.clearRect(0,0,64,64);
   g.fillStyle='rgba(255,70,70,.18)';g.fillRect(0,0,64,64);g.fillStyle='rgba(255,210,210,.9)';g.fillRect(0,0,64,3);g.fillRect(0,0,3,64);
@@ -1582,7 +1622,7 @@ function makeWall(cx,cy,cz,R){
   const m=new THREE.Mesh(geo,mat);m.position.set(cx,cy+10,cz);m.frustumCulled=false;m.renderOrder=4;scene.add(m);return {m,tex,mat};
 }
 function spawnMidBoss(){
-  const m=Math.floor(P.level/5)*5,k=m/5,kind=MID_KINDS[(k-1)%4],base=SP[kind];
+  const m=Math.floor(P.level/5)*5,k=m/5,kind=MID_KINDS[(k-1)%MID_KINDS.length],base=SP[kind];
   let bx=null,bz=null;
   for(const dist of [6,5,7,4,3]){for(let i=0;i<12&&bx===null;i++){const a=P.yaw+(i%2?1:-1)*Math.ceil(i/2)*.5,x=P.x+Math.sin(a)*dist,z=P.z+Math.cos(a)*dist,ix=Math.floor(x),iz=Math.floor(z);
     if(!gWet(ix,iz)&&gH(ix,iz)>WL&&!OBget(ix,iz)&&Math.abs(gH(ix,iz)-P.y)<=1.5){bx=x;bz=z;}}if(bx!==null)break;}
@@ -1858,7 +1898,7 @@ $('reBtn').addEventListener('click',()=>{respawn();canvas.focus();});
 $('contBtn').addEventListener('click',()=>{$('win').classList.remove('show');});
 requestAnimationFrame(frame);
 // 디버그/테스트용
-window.__game={SHOP,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
+window.__game={region,SHOP,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
   start:()=>$('startBtn').click(),changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
 })();
 </script>
