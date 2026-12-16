@@ -451,7 +451,7 @@ function genSpecs(cx,cz){
   const wets=[];for(let x=x0;x<x0+CS;x++)for(let z=z0;z<z0+CS;z++)if(gWet(x,z))wets.push([x,z]);
   if(wets.length){const n=Math.min(2,1+Math.floor(wets.length/60));for(let k=0;k<n;k++){const w=wets[Math.floor(R()*wets.length)];S.items.push({type:R()<.18?'gem':'jelly',x:w[0]+.5,z:w[1]+.5,y:gH(w[0],w[1])+.05});}}
   // 동물
-  const cnt=3+Math.floor(R()*3);let placed=0,packKind=null;
+  const cnt=6+Math.floor(R()*3);let placed=0,packKind=null;
   for(let k=0;k<cnt*2&&placed<cnt;k++){const [x,z]=rcell();if(!ok(x,z)||Math.hypot(x,z)<12)continue;
     const d=Math.hypot(x,z),pm=clamp((d-20)/90,0,.7);let kind;
     if(packKind&&R()<.5)kind=packKind;   // 무리 짓기
@@ -1186,8 +1186,8 @@ function updateWorld(dt){
     t.near=nearP;}
   // 적
   for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];if(e.dead){enemies.splice(i,1);continue;}
-    const d2=(e.x-P.x)**2+(e.z-P.z)**2;const near=d2<2500||e.state!=='idle';e.g.visible=near;e.blob.visible=near;
-    if(d2<1600||e.state!=='idle')updateEnemy(e,dt);}
+    const d2=(e.x-P.x)**2+(e.z-P.z)**2;const near=d2<1900||e.state!=='idle';e.g.visible=near;e.blob.visible=near;
+    if(d2<1300||e.state!=='idle')updateEnemy(e,dt);}
   updateProjs(dt);updateSlides(dt);
   // 구름 / 바닥 / 물 흐름 (플레이어를 따라다녀요)
   for(const c of clouds){c.userData.ox+=dt*.8;const w=220;c.position.x=P.x+(((c.userData.ox-P.x+110)%w)+w)%w-110;c.position.z=P.z+(((c.userData.oz-P.z+110)%w)+w)%w-110;}
