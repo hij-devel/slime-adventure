@@ -28,6 +28,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:non
 #mapWrap canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 #mapLeg{font-size:13px;text-align:center;line-height:1.6;margin:2px 0 6px}
 #mapZ{display:flex;gap:8px;justify-content:center;align-items:center;margin-bottom:6px}
+#mapZ .btn{white-space:nowrap;padding-left:10px;padding-right:10px}#mapSc{font-size:12px;text-align:center;flex:1}
+@media (max-height:520px){#mapLeg{display:none}#mapWrap{width:min(calc(86vw - 40px),58vh,480px)}}
 #mini{display:block;width:min(132px,28vw);height:min(132px,28vw);image-rendering:pixelated;border-radius:8px}
 #bossbar{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:min(380px,44vw);text-align:center;display:none;text-shadow:0 1px 0 #000a}
 #bossbar .bar{height:16px;background:rgba(0,0,0,.5);border:2px solid #000a;border-radius:9px;overflow:hidden;margin-top:2px}
@@ -233,8 +235,8 @@ body.touch #talkBtn{bottom:auto;top:56%;font-size:15px}
 <div id="hud">
   <div id="lcol"><div id="tl" class="panel">
     <div id="hpwrap"><span>❤️</span><div id="hpbar"><div id="hpfill"></div></div><span id="hptxt">12/12</span></div>
-    <div id="frow"><span id="fname">슬라임</span><span><span id="gold">💰 0</span> <span id="jelly">🟣 0</span></span></div>
     <div id="xprow"><b id="lv">Lv.1</b><div id="xpbar"><i id="xpfill"></i></div><span id="xptxt"></span></div>
+    <div id="frow"><span id="fname">슬라임</span><span><span id="gold">💰 0</span> <span id="jelly">🟣 0</span></span></div>
     <div class="more"><div style="font-size:12px;margin-top:3px;opacity:.9">🗺 탐험 구역 <span id="expl">0</span></div>
     <div id="quest"></div></div><span class="tip">▾ 눌러서 자세히</span></div>
   <div id="qbox" class="panel"></div>
@@ -316,7 +318,7 @@ body.touch #talkBtn{bottom:auto;top:56%;font-size:15px}
   <div class="mhead"><h1>🗺 지도</h1><button class="xbtn" id="mapX" type="button">✕</button></div>
   <div id="mapWrap"><canvas id="mapBase" width="240" height="240"></canvas><canvas id="mapMk" width="480" height="480"></canvas></div>
   <div id="mapZ"><button class="btn sm gray" id="mapZm" type="button">－ 넓게</button><span id="mapSc"></span><button class="btn sm gray" id="mapZp" type="button">＋ 자세히</button></div>
-  <div id="mapLeg">🏘️ 마을 · 💧물 · 🌱씨앗 · 🔥불꽃 · 🌈무지개 정수 · 어두운 곳은 아직 가보지 않은 곳<br>M / Esc 로 닫기 · +/− 로 확대/축소</div></div></div>
+  <div id="mapLeg">🏘️ 마을 · 💧물 · 🌱씨앗 · 🔥불꽃 · 🌈무지개 정수 · 어두운 곳은 아직 가보지 않은 곳<br>M / Esc 로 닫기 · +/− · 휠 · 두 손가락으로 확대/축소</div></div></div>
 <div id="warpM" class="ov mod"><div class="card panel">
   <div class="mhead"><h1>🌀 워프게이트</h1><button class="xbtn" id="warpX" type="button">✕</button></div>
   <div id="warpBody"></div><button class="btn sm gray" id="warpClose" type="button">닫기 (Esc)</button></div></div>
@@ -1538,8 +1540,8 @@ const projs=[];
 const projGeo=new THREE.SphereGeometry(.2,10,8),projMat=new THREE.MeshBasicMaterial({color:0x62b8ff});
 function shoot(){
   let yaw=P.yaw;let best=null,bd=1e9;
-  for(const e of enemies){if(e.dead)continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d>14||d<.5)continue;
-    const a=Math.atan2(dx,dz),diff=Math.abs(((a-yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI);if(diff<.45&&d<bd){bd=d;best=a;}}
+  for(const e of enemies){if(e.dead)continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d>16||d<.3||Math.abs(e.y-P.y)>6)continue;
+    if(d<bd){bd=d;best=Math.atan2(dx,dz);}}
   if(best!==null)yaw=best;
   const wl=essLvOf('water'),offs=wl>=5?[-.64,-.48,-.32,-.16,0,.16,.32,.48,.64]:wl===4?[-.6,-.4,-.2,0,.2,.4,.6]:wl===3?[-.46,-.23,0,.23,.46]:wl===2?[-.3,0,.3]:[0];
   for(const o of offs){const ya=yaw+o,m=new THREE.Mesh(projGeo,projMat);const sx=P.x+Math.sin(ya)*.6,sz=P.z+Math.cos(ya)*.6,sy=P.y+.55;m.position.set(sx,sy,sz);scene.add(m);
@@ -2502,6 +2504,10 @@ function updateCamera(dt){
 $('tr').addEventListener('click',()=>openModal('map'));
 $('mapX').addEventListener('click',closeModal);$('mapZp').addEventListener('click',()=>mapZoom(1));$('mapZm').addEventListener('click',()=>mapZoom(-1));
 $('mapM').addEventListener('wheel',e=>{if(modal==='map'){e.preventDefault();mapZoom(e.deltaY<0?1:-1);}},{passive:false});
+{let pd=0;const mw=$('mapWrap'),dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+mw.addEventListener('touchstart',e=>{if(e.touches.length===2)pd=dist(e.touches);},{passive:true});
+mw.addEventListener('touchmove',e=>{if(e.touches.length===2&&pd){e.preventDefault();const d=dist(e.touches);if(d>pd*1.25){mapZoom(1);pd=d;}else if(d<pd/1.25){mapZoom(-1);pd=d;}}},{passive:false});
+mw.addEventListener('touchend',()=>{pd=0;});}
 const miniCv=$('mini'),mg=miniCv.getContext('2d');
 const MW=64,miniBase=document.createElement('canvas');miniBase.width=miniBase.height=MW;
 const mbg=miniBase.getContext('2d'),miniImg=mbg.createImageData(MW,MW);let miniT=0,mx0=0,mz0=0;
@@ -2533,7 +2539,7 @@ function drawMini(dt){
   mg.save();mg.translate(px(P.x),pz(P.z));mg.rotate(-P.yaw+Math.PI);mg.fillStyle='#fff';mg.strokeStyle='#000';mg.lineWidth=1.5;mg.beginPath();mg.moveTo(0,-5);mg.lineTo(4,4);mg.lineTo(-4,4);mg.closePath();mg.fill();mg.stroke();mg.restore();
 }
 /* ===================== 큰 지도 ===================== */
-const MAP_STEPS=[2,4,8,16],MAPN=240;let mapStep=1,mapJob=0,mapCx=0,mapCz=0;
+const MAP_STEPS=[.25,.5,1,2,4,8,16],MAPN=240;let mapStep=4,mapJob=0,mapCx=0,mapCz=0;
 function mapColor(x,z){
   if(gWet(x,z)){const d=gH(x,z);return d===0?[34,92,190]:d===1?[48,120,214]:[78,150,228];}
   const t=gT(x,z);if(t===1)return[222,205,150];if(t===2)return[140,140,146];if(t===3)return[150,110,78];if(t===4)return[226,198,128];if(t===5)return[240,246,252];
@@ -2543,11 +2549,11 @@ function mapZoom(d){const n=clamp(mapStep+(d>0?-1:1),0,MAP_STEPS.length-1);if(n=
 function drawMapBase(){
   const job=++mapJob,step=MAP_STEPS[mapStep],cv=$('mapBase'),g=cv.getContext('2d'),img=g.createImageData(MAPN,MAPN);
   g.fillStyle='#1b3a55';g.fillRect(0,0,MAPN,MAPN);
-  $('mapSc').textContent='가로 '+(MAPN*step)+'칸';
+  $('mapSc').textContent='가로 '+(MAPN*step)+'칸 · 배율 ×'+(4/step);
   let row=0;
   (function chunk(){if(job!==mapJob)return;const t0=performance.now();
-    while(row<MAPN&&performance.now()-t0<16){const z=mapCz+(row-MAPN/2)*step;
-      for(let i=0;i<MAPN;i++){const x=mapCx+(i-MAPN/2)*step,c=mapColor(x,z),o=(row*MAPN+i)*4,k=explored.has(ckey(Math.floor(x/CS),Math.floor(z/CS)))?1:.5;
+    while(row<MAPN&&performance.now()-t0<16){const z=Math.floor(mapCz+(row-MAPN/2)*step);
+      for(let i=0;i<MAPN;i++){const x=Math.floor(mapCx+(i-MAPN/2)*step),c=mapColor(x,z),o=(row*MAPN+i)*4,k=explored.has(ckey(Math.floor(x/CS),Math.floor(z/CS)))?1:.5;
         img.data[o]=c[0]*k;img.data[o+1]=c[1]*k;img.data[o+2]=c[2]*k+(k<1?14:0);img.data[o+3]=255;}
       row++;}
     g.putImageData(img,0,0,0,0,MAPN,row);
@@ -2567,7 +2573,7 @@ function drawMapMarkers(){
   // 마을
   const gx0=Math.floor((mapCx-half)/VGRID)-1,gx1=Math.floor((mapCx+half)/VGRID)+1,gz0=Math.floor((mapCz-half)/VGRID)-1,gz1=Math.floor((mapCz+half)/VGRID)+1;
   for(let gx=gx0;gx<=gx1;gx++)for(let gz=gz0;gz<=gz1;gz++){const V=vilCell(gx,gz);if(!V)continue;const vis=P.vq&&P.vq.vis&&P.vq.vis.includes(V.key);
-    if(Math.abs(V.x-mapCx)>half||Math.abs(V.z-mapCz)>half)continue;if(vis)pin(V.x,V.z,'🏘️','#c8892e',V.name,12);else pin(V.x,V.z,mapStep<=1?'🏘️':'','#7a6a58','',mapStep<=1?9:4);}
+    if(Math.abs(V.x-mapCx)>half||Math.abs(V.z-mapCz)>half)continue;if(vis)pin(V.x,V.z,'🏘️','#c8892e',V.name,12);else pin(V.x,V.z,mapStep<=3?'🏘️':'','#7a6a58','',mapStep<=3?9:4);}
   // 정수
   for(const t of ['water','forest','fire']){const nx=nextSite(t);if(nx)pin(nx.s.x+.5,nx.s.z+.5,WP_ICON[t],'#'+ESS[t].c.toString(16).padStart(6,'0'),nx.lvl+'단계',13);}
   if(P.rb)pin(P.rb.x+.5,P.rb.z+.5,'🌈','#d95ab8',P.rb.lvl+'단계',15);
@@ -2576,7 +2582,7 @@ function drawMapMarkers(){
   g.save();g.translate(sx(P.x),sz(P.z));g.rotate(-P.yaw+Math.PI);g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=2.5;g.beginPath();g.moveTo(0,-11);g.lineTo(8,9);g.lineTo(0,5);g.lineTo(-8,9);g.closePath();g.fill();g.stroke();g.restore();
   if(!P.rbDummy){g.font='bold 13px sans-serif';g.lineWidth=4;g.strokeStyle='#000';g.strokeText('나',sx(P.x),sz(P.z)+22);g.fillStyle='#fff';g.fillText('나',sx(P.x),sz(P.z)+22);}
   // 좌표 눈금: 100칸 스케일바
-  const bar=100*ppb;g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=3;g.strokeRect(14,C-22,bar,6);g.fillRect(14,C-22,bar,6);g.font='bold 13px sans-serif';g.textAlign='left';g.strokeText('100칸',20+bar,C-18);g.fillText('100칸',20+bar,C-18);g.textAlign='center';
+  let blen=100;for(const L of [10,20,50,100,200,500,1000,2000])if(L*ppb<=150)blen=L;const bar=blen*ppb;g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=3;g.strokeRect(14,C-22,bar,6);g.fillRect(14,C-22,bar,6);g.font='bold 13px sans-serif';g.textAlign='left';g.strokeText(blen+'칸',20+bar,C-18);g.fillText(blen+'칸',20+bar,C-18);g.textAlign='center';
 }
 const WP_ICON={water:'💧',forest:'🌱',fire:'🔥',vil:'🏘️',rainbow:'🌈'},WP_NAME={water:'물의 정수',forest:'씨앗의 정수',fire:'불꽃의 정수',vil:'별빛 마을',rainbow:'무지개의 정수'},wps={};
 const _vw=new THREE.Vector3();
