@@ -495,7 +495,9 @@ function vilCell(gx,gz){
 }
 const vilCellOf=(x,z)=>vilCell(Math.floor((x+VGRID/2)/VGRID),Math.floor((z+VGRID/2)/VGRID));
 function vilNearest(x,z,r){const s=vilCellOf(x,z);return s&&Math.hypot(x-s.x,z-s.z)<r?s:null;}
-const inVil=(x,z)=>!!vilNearest(x,z,VIL_B);
+const START_C={x:.5,z:.5},SAFE_R=14;
+const inStartZone=(x,z)=>Math.hypot(x-START_C.x,z-START_C.z)<SAFE_R;
+const inVil=(x,z)=>!!vilNearest(x,z,VIL_B)||inStartZone(x,z);
 function vilClosestTo(x,z){let best=null,bd=1e9;const gx=Math.floor((x+VGRID/2)/VGRID),gz=Math.floor((z+VGRID/2)/VGRID);
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const s=vilCell(gx+a,gz+b);if(s){const d=Math.hypot(x-s.x,z-s.z);if(d<bd){bd=d;best=s;}}}return best;}
 function cellCompute(x,z){
@@ -843,7 +845,7 @@ if(L&&Math.hypot(x-L.x,z-L.z)<9)return false;if(NK&&Math.hypot(x-NK.x,z-NK.z)<5)
     if(R()<pm){const a=['deer','pig','raccoon','sheep','bull','badger','zebra'];if(nF(x*.09,z*.09)>.5)a.push('wolf','wolf','monkey','monkey','panda','lynx');if(gH(x,z)>=8)a.push('goat','goat','ram');if(wat)a.push('turtle');return pk(a);}
     if(wat&&R()<.5)return pk(['frog','frog','frog','duck','crab','otter','otter']);
     return pk(['rabbit','squirrel','frog','frog','frog','frog','fox','snail','hedgehog','skunk','mole','weasel','weasel']);};
-  for(let k=0;k<cnt*2&&placed<cnt;k++){const [x,z]=rcell();if(!ok(x,z)||Math.hypot(x,z)<12)continue;
+  for(let k=0;k<cnt*2&&placed<cnt;k++){const [x,z]=rcell();if(!ok(x,z)||Math.hypot(x,z)<SAFE_R+2)continue;
     const d=Math.hypot(x,z),pm=clamp((d-40)/130,0,.85),ty=gT(x,z);let kind;
     if(packKind&&packTy===ty&&R()<.5)kind=packKind;   // 무리 짓기
     else kind=pickKind(x,z,pm,ty);
@@ -1099,7 +1101,7 @@ const pBlob=makeBlob();
 
 const SPAWN={x:0,z:0};
 let midBoss=null,midWait=0,midTouchT=0,arenaT=0;const arenaHold=[];
-const STARTV={key:'start',name:'시작 지점',x:SPAWN.x+.5,z:SPAWN.z+.5,start:true,y:0,cols:[]},START_GATE={x:SPAWN.x+.5,z:SPAWN.z-8.5};
+const STARTV={key:'start',name:'시작 지점',x:SPAWN.x+.5,z:SPAWN.z+.5,start:true,y:0,cols:[]},START_GATE={x:SPAWN.x+.5,z:SPAWN.z-4.5};
 const warpDest=key=>{if(key==='start')return STARTV;const [a,b]=key.split(',').map(Number);return vilCell(a,b);};
 const defeated=new Set();
 const P={bed:true,sleepK:0,x:.5,y:0,z:.5,vy:0,kx:0,kz:0,yaw:-Math.PI/2,r:.38,hp:12,maxHp:12,form:'basic',level:1,xp:0,won:false,
@@ -1654,6 +1656,7 @@ function updateEnemy(e,dt){
   // 반영
   {const VS=vilNearest(e.x,e.z,VIL_B+(e.r||.4)+1);if(VS){const bx=e.x-VS.x,bz=e.z-VS.z,bd=Math.hypot(bx,bz),lim=VIL_B+(e.r||.4);
    if(bd<lim){const k=lim/(bd||1e-4);e.x=VS.x+bx*k;e.z=VS.z+bz*k;if(bd>lim-1.2)barrierFx(vils.get(VS.key),VS.x+bx/(bd||1)*VIL_B,VS.z+bz/(bd||1)*VIL_B);}}}
+  {const dx=e.x-START_C.x,dz=e.z-START_C.z,d=Math.hypot(dx,dz),lim=SAFE_R+(e.r||.4);if(d<lim){const nx=d>.01?dx/d:1,nz=d>.01?dz/d:0;e.x=START_C.x+nx*lim;e.z=START_C.z+nz*lim;}}
   e.g.position.set(e.x,e.y,e.z);e.g.rotation.y=e.yaw;if(sp.ghost)e.g.position.y=e.y+.45+.12*Math.sin(e.t*2.4);
   e.anim+=dt*(5+e.lastSpd*1.3);const amp=Math.min(1,e.lastSpd/2.5)*.7;
   e.legs.forEach((l,i)=>{l.rotation.x=Math.sin(e.anim+((i===1||i===2)?Math.PI:0))*amp;});
@@ -2208,7 +2211,7 @@ function startTex(inner){const c=document.createElement('canvas');c.width=c.heig
 function buildStartPlace(){
   const X=STARTV.x,Z=STARTV.z,Y=gH(Math.floor(X),Math.floor(Z));STARTV.y=Y;
   const G=new THREE.Group();scene.add(G);
-  const mkDisc=(inner,y)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(11.4,11.4),new THREE.MeshBasicMaterial({map:startTex(inner),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+  const mkDisc=(inner,y)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(3.8,3.8),new THREE.MeshBasicMaterial({map:startTex(inner),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
     m.rotation.x=-Math.PI/2;m.position.set(X,Y+y,Z);m.renderOrder=2;G.add(m);return m;};
   const outer=mkDisc(false,.05),inner=mkDisc(true,.06);
   const gt=buildGate();gt.position.set(START_GATE.x,Y,START_GATE.z);gt.rotation.y=0;G.add(gt);addOutlines(gt,.2);
@@ -2217,10 +2220,13 @@ function buildStartPlace(){
   STARTV.gate={x:START_GATE.x,z:START_GATE.z};
   startG={g:G,outer,inner,mat:gt.userData.mat};}
 function updateStartPlace(dt,now){
-  if(!startG)return;const dv=Math.hypot(P.x-STARTV.x,P.z-STARTV.z);startG.g.visible=dv<110;if(dv>=110)return;
+  if(!startG)return;const dv=Math.hypot(P.x-STARTV.x,P.z-STARTV.z);
+  const inZ=dv<SAFE_R&&!P.dead;if(inZ!==startG.inZ){if(startG.inZ!==undefined)toast(inZ?'🛡️ 시작 지점 안전지대 · 몬스터가 들어오지 못해요':'안전지대 밖으로 나왔어요. 조심하세요!',2.4);startG.inZ=inZ;}
+  if(inZ&&P.hp<P.maxHp)P.hp=Math.min(P.maxHp,P.hp+dt*1.4);
+  startG.g.visible=dv<110;if(dv>=110)return;
   startG.mat.uniforms.t.value=now;startG.inner.rotation.z+=dt*.25;startG.outer.rotation.z-=dt*.06;
   if(dv<60){if(Math.random()<dt*9){const a=Math.random()*6.283;emit(START_GATE.x+Math.cos(a)*1.7,STARTV.y+2.2+Math.sin(a)*1.7,START_GATE.z,1,Math.random()<.5?0xcfa8ff:0x8fe8ff,{spd:.3,up:.6,life:.9,size:.16,grav:0});}
-    if(Math.random()<dt*7){const a=Math.random()*6.283,r=2+Math.random()*3.6;emit(STARTV.x+Math.cos(a)*r,STARTV.y+.15,STARTV.z+Math.sin(a)*r,1,Math.random()<.5?0xcfb8ff:0x8fe8ff,{spd:.15,up:1.3,life:1.1,size:.14,grav:0});}}}
+    if(Math.random()<dt*7){const a=Math.random()*6.283,r=.7+Math.random()*1.2;emit(STARTV.x+Math.cos(a)*r,STARTV.y+.15,STARTV.z+Math.sin(a)*r,1,Math.random()<.5?0xcfb8ff:0x8fe8ff,{spd:.15,up:1.3,life:1.1,size:.14,grav:0});}}}
 function disposeVillage(V){scene.remove(V.group);for(const [cx,cz] of V.cols)OBm.delete(kk(cx,cz));for(const id in V.npcs)V.npcs[id].tag.remove();vils.delete(V.key);if(curV===V)curV=null;}
 function registerVillageColliders(){for(const [cx,cz,top] of STARTV.cols)OBm.set(kk(cx,cz),{tree:true,top,dead:false,solid:true,vil:true});for(const V of vils.values())for(const [cx,cz,top] of V.cols)OBm.set(kk(cx,cz),{tree:true,top,dead:false,solid:true,vil:true});}
 function buildVillageAt(S){
@@ -2391,7 +2397,7 @@ function pushable(mvx,mvz,dt){
   if(o&&!o.dead&&!o.tree&&o.type==='crate'&&o.h===1&&!o.slide)return {o,sx,sz};return null;}
 function startAttack(){if(P.sleeping)return;
   if(P.dead||P.atkCd>0||P.atk||!started)return;
-  const f=P.form;P.atkCd=FORMS[f].cd*(f==='basic'?1:eb('cd',f));P.atk={type:f,t:0,hit:new Set(),dx:Math.sin(P.yaw),dz:Math.cos(P.yaw),dur:f==='fire'?.4:f==='water'?.18:f==='forest'?1.15:f==='rainbow'?.9:.32,burst:false};
+  const f=P.form;P.atkCd=FORMS[f].cd*(f==='basic'?1:eb('cd',f))*(f==='water'?1.3:1);P.atk={type:f,t:0,hit:new Set(),dx:Math.sin(P.yaw),dz:Math.cos(P.yaw),dur:f==='fire'?.4:f==='water'?.234:f==='forest'?1.15:f==='rainbow'?.9:.32,burst:false};
   if(f==='water'){shoot();sfx('water');}else if(f==='fire'){sfx('fire');P.vy=Math.max(P.vy,3);}else if(f==='forest'){sfx('spin');P.spinA=0;}else if(f==='rainbow'){sfx('essence');}else{sfx('slam');P.vy=5;P.onGround=false;}
 }
 function updatePlayer(dt){
@@ -3082,7 +3088,7 @@ $('contBtn').addEventListener('click',()=>{$('win').classList.remove('show');});
 requestAnimationFrame(frame);
 // 디버그/테스트용
 window.__game={projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
-  start:()=>$('startBtn').click(),ENV,W,SLP,nightStash,startSleep,updateSleep,spawnGhost,onNightChange,isNightNow,updateEnv,newWeather,openMap,askWarp,confirmWarp,warpCost,get mapPins(){return mapPins;},rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,STARTV,START_GATE,get startG(){return startG;},arenaHold,holdArena,warpDest,spawnMidBoss,tickMidBoss,gH,topGround,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
+  start:()=>$('startBtn').click(),ENV,W,SLP,nightStash,startSleep,updateSleep,spawnGhost,onNightChange,isNightNow,updateEnv,newWeather,openMap,askWarp,confirmWarp,warpCost,get mapPins(){return mapPins;},rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,updateProjs,inStartZone,SAFE_R,STARTV,START_GATE,get startG(){return startG;},arenaHold,holdArena,warpDest,spawnMidBoss,tickMidBoss,gH,topGround,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
 })();
 </script>
 </body>
