@@ -1538,6 +1538,18 @@ function moveH(e,mx,mz,dt,r,water,hop){
   if(mz){const nz=e.z+mz*dt,t=footTop(e.x,nz,r,water);if(t<=e.y+.12)e.z=nz;else{e.blockedZ=true;if(hop&&t-e.y<=1.15)need=true;}}
   return need;
 }
+const canWaterJump=sp=>!!(sp.hop||sp.style==='pounce'||sp.ghost);
+const jumpTiles=sp=>{const s=sp.r*(sp.sc||1);return s<.45?1:s<.8?2:3;};
+function waterLeapPlan(e,ux,uz,N){
+  let s0=-1;for(let s=.3;s<=1.7;s+=.2){if(isWetAt(e.x+ux*s,e.z+uz*s)){s0=s;break;}}
+  if(s0<0)return null;
+  for(let s=s0+.2;s<=s0+N+1.0;s+=.2){const x=e.x+ux*s,z=e.z+uz*s;
+    if(!isWetAt(x,z)){const lx=x+ux*.4,lz=z+uz*.4;if(isWetAt(lx,lz)||inVilBarrier(lx,lz))return null;
+      const gt=groundTop(lx,lz,e.r);if(gt-e.y>1.3)return null;
+      if(s-s0>N+.45)return null;
+      return {x:lx,z:lz,d:s+.4};}}
+  return null;}
+const inVilBarrier=(x,z)=>!!vilNearest(x,z,VIL_B+1);
 function moveV(e,dt,grav){if(grav)e.vy-=GRAV*dt;e.y+=e.vy*dt;const g=groundTop(e.x,e.z,e.r);
   if(e.y<=g+.001){if(e.vy<0)e.vy=0;e.y=g;e.onGround=true;}else e.onGround=false;}
 function startEnemyAttack(e){e.state='windup';e.stT=0;e.lockX=P.x;e.lockZ=P.z;e.lockYaw=Math.atan2(P.x-e.x,P.z-e.z);e.hitDone=false;
@@ -1590,7 +1602,15 @@ function updateEnemy(e,dt){
   e.kx*=Math.exp(-7*dt);e.kz*=Math.exp(-7*dt);
   const tx=mx+e.kx,tz=mz+e.kz;e.blockedX=e.blockedZ=false;
   const hopV=sp.hop||8.8;
-  const need=moveH(e,tx,tz,dt,e.r,false,true);
+  e.wcd=Math.max(0,(e.wcd||0)-dt);let need=false;
+  if(e.leapW){const L=e.leapW;L.t+=dt;e.x+=L.vx*dt;e.z+=L.vz*dt;faceYaw=Math.atan2(L.vx,L.vz);e.yaw=lerpAngle(e.yaw,faceYaw,.3);
+    if(L.t>.9||(e.onGround&&L.t>.25)){if(isWetAt(e.x,e.z)){e.x=L.tx;e.z=L.tz;}e.leapW=null;e.wcd=.7;}}
+  else{need=moveH(e,tx,tz,dt,e.r,false,true);
+    if(e.state==='chase'&&e.onGround&&!e.wcd&&canWaterJump(sp)&&(e.blockedX||e.blockedZ)&&(mx||mz)){
+      const L0=Math.hypot(mx,mz),ux=mx/L0,uz=mz/L0,pl=waterLeapPlan(e,ux,uz,jumpTiles(sp));
+      if(pl){const T=.58;e.leapW={vx:ux*pl.d/T,vz:uz*pl.d/T,t:0,tx:pl.x,tz:pl.z};e.vy=GRAV*T/2;e.onGround=false;
+        emit(e.x,e.y+.2,e.z,8,0xbfe4ff,{spd:2,up:2,life:.5,size:.2});}
+      else e.wcd=.4;}}
   if(e.onGround&&(need||(sp.hop&&sp.tier<2&&(Math.abs(mx)+Math.abs(mz))>.2&&e.state!=='windup'))){e.vy=need?Math.max(hopV,8.8):sp.hop;e.onGround=false;}
   moveV(e,dt,true);
   e.lastSpd=Math.hypot(mx,mz);
@@ -1609,17 +1629,20 @@ const projs=[];
 const projGeo=new THREE.SphereGeometry(.2,10,8),projMat=new THREE.MeshBasicMaterial({color:0x62b8ff});
 function shoot(){
   let yaw=P.yaw;let best=null,bd=1e9;
-  for(const e of enemies){if(e.dead)continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d>16||d<.3||Math.abs(e.y-P.y)>6)continue;
+  for(const e of enemies){if(e.dead)continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d>13||d<.3||Math.abs(e.y-P.y)>6)continue;
     if(d<bd){bd=d;best=Math.atan2(dx,dz);}}
   if(best!==null)yaw=best;
   const wl=essLvOf('water'),offs=wl>=5?[-.64,-.48,-.32,-.16,0,.16,.32,.48,.64]:wl===4?[-.6,-.4,-.2,0,.2,.4,.6]:wl===3?[-.46,-.23,0,.23,.46]:wl===2?[-.3,0,.3]:[0];
   for(const o of offs){const ya=yaw+o,m=new THREE.Mesh(projGeo,projMat);const sx=P.x+Math.sin(ya)*.6,sz=P.z+Math.cos(ya)*.6,sy=P.y+.55;m.position.set(sx,sy,sz);scene.add(m);
-    projs.push({x:sx,y:sy,z:sz,vx:Math.sin(ya)*17,vz:Math.cos(ya)*17,life:.7*eb('rng','water'),m});}
+    projs.push({x:sx,y:sy,z:sz,vx:Math.sin(ya)*11.9,vz:Math.cos(ya)*11.9,life:.92*eb('rng','water'),max:.92*eb('rng','water'),m});}
   emit(P.x+Math.sin(yaw)*.6,P.y+.55,P.z+Math.cos(yaw)*.6,6+offs.length*2,0x9fd6ff,{spd:1.5,up:1,life:.35,size:.16,grav:0});
 }
 function splash(x,y,z){emit(x,y,z,12,0x8fd0ff,{spd:2.6,up:3,life:.5,size:.2});}
 function updateProjs(dt){
-  for(let i=projs.length-1;i>=0;i--){const p=projs[i];p.life-=dt;let hit=p.life<=0;
+  for(let i=projs.length-1;i>=0;i--){const p=projs[i];p.life-=dt;
+    if(p.life<=0){emit(p.x,p.y,p.z,4,0xbfe4ff,{spd:.8,up:.6,life:.3,size:.12,grav:0});scene.remove(p.m);projs.splice(i,1);continue;}   // 사거리 끝: 조용히 사라짐
+    if(p.max&&p.life<p.max*.3)p.m.scale.setScalar(Math.max(.1,p.life/(p.max*.3)));
+    let hit=false;
     p.x+=p.vx*dt;p.z+=p.vz*dt;p.m.position.set(p.x,p.y,p.z);p.m.rotation.y+=dt*8;
     if(!hit){const ix=Math.floor(p.x),iz=Math.floor(p.z);
       if(topAt(ix,iz,true)>p.y+.1)hit=true;
