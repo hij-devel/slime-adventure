@@ -343,11 +343,11 @@ function region(rx,rz){
     const L={x:Math.floor(rx*REG+off(2,rx)),z:Math.floor(rz*REG+off(3,rz)),id:key,h:5};
     L.kind=forced?LAIR_KINDS[(rx===0?1:0)+(rz===0?2:0)]:LAIR_KINDS[Math.floor(R(4)*4)];
     if(!forced){const B=biome(L.x+.5,L.z+.5);
-      if(B.d>.5)L.kind='scorpking';else if(B.s>.5)L.kind='yeti';
+      if(B.d>.5)L.kind=R(9)<.45?'snakeking':'scorpking';else if(B.s>.5)L.kind=R(9)<.35?'golem':'yeti';
       else{let wet=false;for(let a=0;a<8&&!wet;a++)if(waterMargin(L.x+Math.cos(a*.785)*11,L.z+Math.sin(a*.785)*11)<-.01)wet=true;
         if(Math.hypot(L.x,L.z)>150&&R(6)<.16)L.kind='dragon';
-        else if(wet&&R(7)<.4)L.kind='croc';
-        else L.kind=['boar','tiger','bear','leopard','gorilla','rhino','direwolf'][Math.floor(R(8)*7)];}}
+        else if(wet&&R(7)<.4)L.kind=R(10)<.5?'toadking':'croc';
+        else L.kind=['boar','tiger','bear','leopard','gorilla','rhino','direwolf','lion','stag','golem'][Math.floor(R(8)*10)];}}
     L.h=clamp(Math.round(baseF(L.x+.5,L.z+.5)),5,8);r.lair=L;
   }
   if(R(10)<.6){const x=Math.floor(rx*REG+10+R(11)*44),z=Math.floor(rz*REG+10+R(12)*44);
@@ -977,6 +977,37 @@ function buildDragon(){const c=mk(),{bx,leg}=c;
   bx(.5,.5,1.0,0xc0392b,0,1.6,-1.6);bx(.34,.34,1.0,0xb0382a,0,1.45,-2.5);bx(.4,.4,.5,0xf39c12,0,1.4,-3.15);
   leg(-.45,.8,.36,.95,0x8e2a20);leg(.45,.8,.36,.95,0x8e2a20);leg(-.45,-.8,.36,.95,0x8e2a20);leg(.45,-.8,.36,.95,0x8e2a20);return c;}
 
+function buildLion(){const c=mk(),{bx,leg}=c;
+  bx(1.0,.9,1.7,0xd9a85a,0,1.25,0);bx(.8,.3,1.2,0xefd9a8,0,.85,0);bx(1.5,1.5,.6,0x7a4318,0,1.7,.85);bx(1.3,1.3,.3,0x6a3a14,0,1.7,.55);
+  bx(.7,.65,.6,0xe2b868,0,1.55,1.3);bx(.4,.3,.3,0xf4dca8,0,1.4,1.65);bx(.14,.1,.06,0x4a2a1a,0,1.5,1.82);
+  [-1,1].forEach(s=>{bx(.2,.2,.1,0xd9a85a,s*.4,2.4,1.0);bx(.1,.08,.05,0xffe14a,s*.2,1.68,1.6);bx(.05,.08,.06,EYE,s*.2,1.68,1.62);});
+  bx(.14,.14,1.0,0xd9a85a,0,1.4,-1.3);bx(.3,.3,.3,0x7a4318,0,1.3,-1.9);
+  leg(-.3,.65,.3,.75,0xc9964a);leg(.3,.65,.3,.75,0xc9964a);leg(-.3,-.65,.3,.75,0xc9964a);leg(.3,-.65,.3,.75,0xc9964a);return c;}
+function buildStag(){const c=mk(),{bx,leg}=c;
+  bx(.9,.9,1.8,0x8a5a30,0,1.7,0);bx(.7,.2,1.4,0xf3e3c4,0,1.25,0);bx(.4,1.0,.4,0x8a5a30,0,2.5,.85);bx(.5,.45,.7,0x9a6a3a,0,3.1,1.1);bx(.22,.2,.22,0x2a1a10,0,3.0,1.5);bx(.5,.3,.2,0xf3e3c4,0,2.6,.95);
+  [-1,1].forEach(s=>{bx(.08,.9,.08,0x6a4a28,s*.2,3.7,.95);for(let k=0;k<4;k++){bx(.07,.07,.5,0x6a4a28,s*(.28+k*.04),3.75+k*.2,.8-k*.12);bx(.07,.5,.07,0x6a4a28,s*(.3+k*.12),4.0+k*.08,.7-k*.18);}
+    bx(.14,.26,.08,0x9a6a3a,s*.36,3.3,.95);bx(.06,.07,.04,EYE,s*.22,3.2,1.42);});
+  bx(.2,.3,.14,0xffffff,0,1.9,-1.0);
+  leg(-.3,.65,.2,1.15,0x6a4a28);leg(.3,.65,.2,1.15,0x6a4a28);leg(-.3,-.65,.2,1.15,0x6a4a28);leg(.3,-.65,.2,1.15,0x6a4a28);return c;}
+function buildGolem(){const c=mk(),{bx,leg}=c;
+  bx(1.6,1.7,1.1,0x7e848c,0,2.3,0);bx(1.2,.5,.9,0x6c727a,0,1.4,0);bx(1.7,.3,1.2,0x5a8a4a,0,3.2,0);bx(.5,.3,.4,0x5a8a4a,.4,2.7,.56);bx(.6,.6,.5,0x6c727a,-.3,1.9,.56);
+  bx(.9,.85,.85,0x8a9098,0,3.65,.15);bx(.9,.14,.9,0x5a8a4a,0,4.12,.15);
+  [-1,1].forEach(s=>{bx(.2,.16,.08,0xff8a1c,s*.22,3.7,.6);bx(.6,1.7,.6,0x7e848c,s*1.1,2.4,0);bx(.7,.6,.7,0x6c727a,s*1.1,1.4,.1);bx(.4,.14,.4,0x5a8a4a,s*1.1,3.3,0);});
+  bx(.4,.12,.06,0xff8a1c,0,3.45,.6);
+  leg(-.45,0,.65,1.2,0x6c727a);leg(.45,0,.65,1.2,0x6c727a);return c;}
+function buildToadKing(){const c=mk(),{bx,leg}=c;
+  bx(1.9,1.0,1.9,0x4a8a3a,0,.9,0);bx(1.3,.2,1.3,0xc8e69a,0,.45,.05);bx(1.6,.7,.9,0x58a046,0,1.35,.8);
+  for(let k=0;k<9;k++)bx(.18,.14,.18,0x3a6a2c,Math.sin(k*2.1)*.7,1.5,Math.cos(k*1.7)*.7-.1);
+  [-1,1].forEach(s=>{bx(.5,.5,.5,0xffd23a,s*.55,1.85,.95);bx(.2,.3,.1,0x111,s*.55,1.85,1.22);});
+  bx(1.2,.1,.1,0x2d5a24,0,1.2,1.26);
+  bx(1.0,.2,.8,0xf4c430,0,2.3,.4);for(let k=0;k<5;k++)bx(.16,.3,.16,0xf4c430,-.4+k*.2,2.5,.4);
+  leg(-.8,.8,.4,.6,0x3a6a2c);leg(.8,.8,.4,.6,0x3a6a2c);leg(-.9,-.7,.5,.7,0x3a6a2c);leg(.9,-.7,.5,.7,0x3a6a2c);return c;}
+function buildSnakeKing(){const c=mk(),{bx}=c;
+  for(let k=0;k<12;k++)bx(.62-k*.02,.5-k*.01,.55,k%2?0xd4a82a:0x3a6a2a,Math.sin(k*.9)*.25,.28,-2.8+k*.5);
+  bx(.7,.6,.7,0x4a7a32,0,.6,3.2);bx(.7,.3,.5,0x4a7a32,0,.7,3.55);
+  bx(1.7,1.3,.14,0x3a6a2a,0,1.35,3.0);bx(.9,.7,.05,0xe8c64a,0,1.3,3.08);
+  [-1,1].forEach(s=>{bx(.12,.14,.06,0xff3b3b,s*.2,.95,3.55);bx(.06,.14,.06,0xfff,s*.14,.45,3.82);});bx(.05,.03,.4,0xe53935,0,.5,4.0);return c;}
+
 const SP={
   rabbit:{n:'토끼',tier:0,hp:3,spd:3.4,r:.3,h:1.2,aggro:7,style:'bite',range:1.1,wind:.35,dmg:1,hitR:1.1,rec:.9,hop:5,build:buildRabbit},
   squirrel:{n:'다람쥐',tier:0,hp:3,spd:4,r:.28,h:1.2,aggro:8,style:'bite',range:1.1,wind:.3,dmg:1,hitR:1.05,rec:.8,hop:5,build:buildSquirrel},
@@ -1002,6 +1033,11 @@ const SP={
   direwolf:{n:'늑대왕',tier:2,hp:40,spd:5.6,r:.75,h:2.7,aggro:12,style:'pounce',range:6.5,wind:.45,dmg:3,hitR:1.7,leapV:9,rec:.8,hop:10,build:buildDirewolf},
   croc:{n:'악어왕',tier:2,hp:48,spd:3.6,r:.8,h:1.4,aggro:10,style:'dash',range:7,wind:.7,dmg:3,hitR:1.7,dashSpd:13.5,dur:.55,rec:1.1,hop:10,build:buildCroc},
   dragon:{n:'화염룡',tier:2,hp:72,spd:4.4,r:.85,h:4,aggro:12,style:'pounce',range:7.5,wind:.7,dmg:5,hitR:2.3,leapV:9,rec:1,hop:10,sc:1.1,build:buildDragon},
+  lion:{n:'사자왕',tier:2,hp:42,spd:5.2,r:.8,h:2.6,aggro:12,style:'pounce',range:6.5,wind:.5,dmg:3,hitR:1.7,leapV:9,rec:.8,hop:10,build:buildLion},
+  stag:{n:'사슴왕',tier:2,hp:50,spd:4.4,r:.85,h:4.6,aggro:11,style:'dash',range:7.5,wind:.65,dmg:3,hitR:1.9,dashSpd:14,dur:.6,rec:1,hop:10,build:buildStag},
+  golem:{n:'골렘',tier:2,hp:70,spd:2.8,r:.95,h:4.2,aggro:9,style:'slam',range:3.3,wind:1,dmg:4,hitR:3.8,rec:1.2,hop:10,build:buildGolem},
+  toadking:{n:'두꺼비왕',tier:2,hp:58,spd:3,r:.95,h:2.6,aggro:10,style:'pounce',range:6,wind:.75,dmg:4,hitR:2.1,leapV:9,rec:1.1,hop:10,build:buildToadKing},
+  snakeking:{n:'대왕뱀',tier:2,hp:44,spd:4.2,r:.75,h:2,aggro:11,style:'dash',range:7,wind:.5,dmg:3,hitR:1.6,dashSpd:14,dur:.55,rec:.9,hop:10,build:buildSnakeKing},
   boar:{n:'맷돼지',tier:2,hp:44,spd:4,r:.8,h:2.1,aggro:11,style:'dash',range:7.5,wind:.75,dmg:3,hitR:1.8,dashSpd:12.5,dur:.85,rec:1.1,hop:10,build:buildBoar}
 };
 const enemies=[];
@@ -1009,7 +1045,7 @@ const ringMat=new THREE.MeshBasicMaterial({color:0xff2a1a,transparent:true,opaci
 /* ===================== 속성 (불 > 씨앗 > 물 > 불) / 정수 단계 ===================== */
 const EICON={fire:'🔥',water:'💧',forest:'🌱'},ELC={fire:new THREE.Color(0xff3a1a),water:new THREE.Color(0x2f7cff),forest:new THREE.Color(0x33c243)};
 const BEATS={water:'fire',fire:'forest',forest:'water'};
-const ELEM_PRIMARY={gorilla:'forest',rhino:'fire',direwolf:'forest',croc:'water',dragon:'fire',fox:null,snail:'forest',scorpion:'fire',snake:'forest',penguin:'water',wolf:null,goat:'forest',camel:'fire',yeti:'water',scorpking:'fire',rabbit:null,squirrel:'forest',frog:'water',deer:'forest',pig:'fire',raccoon:'water',tiger:'fire',leopard:'water',bear:'forest',boar:'fire'};
+const ELEM_PRIMARY={lion:'fire',stag:'forest',golem:'forest',toadking:'water',snakeking:'forest',gorilla:'forest',rhino:'fire',direwolf:'forest',croc:'water',dragon:'fire',fox:null,snail:'forest',scorpion:'fire',snake:'forest',penguin:'water',wolf:null,goat:'forest',camel:'fire',yeti:'water',scorpking:'fire',rabbit:null,squirrel:'forest',frog:'water',deer:'forest',pig:'fire',raccoon:'water',tiger:'fire',leopard:'water',bear:'forest',boar:'fire'};
 function elemFor(kind,x,z){const E=['fire','water','forest'],pr=ELEM_PRIMARY[kind];if(SP[kind].tier===2)return pr;
   const a=Math.floor(x*3),b=Math.floor(z*3),h=h01(a,b,11);if(pr&&h<.6)return pr;const o=pr?E.filter(k=>k!==pr):E;return o[Math.floor(h01(a,b,12)*o.length)%o.length];}
 function setElem(e,el){e.el=el;for(const m of e.mats){if(!m.userData.c0)m.userData.c0=m.color.clone();m.color.copy(m.userData.c0).lerp(ELC[el],.3);}}
@@ -1226,7 +1262,7 @@ $('snd').addEventListener('pointerdown',e=>{e.stopPropagation();toggleMute();});
 /* ===================== 퀘스트 / HUD ===================== */
 const DIRS=['북','북동','동','남동','남','남서','서','북서'];
 const dirText=(dx,dz)=>{const a=Math.atan2(dx,-dz),i=((Math.round(a/(Math.PI/4))%8)+8)%8;return DIRS[i]+'쪽 '+Math.round(Math.hypot(dx,dz))+'m';};
-const KIND_N={gorilla:'고릴라',rhino:'코뿔소',direwolf:'늑대왕',croc:'악어왕',dragon:'화염룡',boar:'맷돼지',tiger:'호랑이',bear:'곰',leopard:'표범',yeti:'설인',scorpking:'전갈왕'};
+const KIND_N={lion:'사자왕',stag:'사슴왕',golem:'골렘',toadking:'두꺼비왕',snakeking:'대왕뱀',gorilla:'고릴라',rhino:'코뿔소',direwolf:'늑대왕',croc:'악어왕',dragon:'화염룡',boar:'맷돼지',tiger:'호랑이',bear:'곰',leopard:'표범',yeti:'설인',scorpking:'전갈왕'};
 function nearestLair(){let best=null,bd=1e9;const rx=Math.floor(P.x/REG),rz=Math.floor(P.z/REG);
   for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const L=region(rx+a,rz+b).lair;if(!L||defeated.has(L.id))continue;const d=Math.hypot(L.x-P.x,L.z-P.z);if(d<bd){bd=d;best=L;}}return best;}
 function refreshQuest(){
@@ -1599,7 +1635,7 @@ function updateSlimeVisual(dt){
 /* ===================== 중간보스 (5레벨마다) ===================== */
 P.midCleared=0;
 let midBoss=null,midWait=0,midTouchT=0;const fadeWalls=[];
-const MID_KINDS=['boar','tiger','bear','leopard','gorilla','rhino','direwolf','croc'];
+const MID_KINDS=['boar','tiger','bear','leopard','gorilla','rhino','direwolf','croc','lion','stag','golem','toadking'];
 const needMid=()=>Math.floor(P.level/5)*5>P.midCleared;
 const wallTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.clearRect(0,0,64,64);
   g.fillStyle='rgba(255,70,70,.18)';g.fillRect(0,0,64,64);g.fillStyle='rgba(255,210,210,.9)';g.fillRect(0,0,64,3);g.fillRect(0,0,3,64);
