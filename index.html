@@ -23,7 +23,11 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:non
 #quest .ess{display:flex;gap:10px;margin-bottom:3px;font-size:13px}
 #quest .ess b{opacity:.35;font-weight:400}#quest .ess b.on{opacity:1}
 #hint{color:#ffe98a}
-#tr{position:absolute;right:10px;top:10px;padding:4px}
+#tr{position:absolute;right:10px;top:10px;padding:4px;pointer-events:auto;cursor:zoom-in}
+#mapWrap{position:relative;width:min(calc(86vw - 40px),56vh,480px);aspect-ratio:1;margin:0 auto 6px;border-radius:12px;overflow:hidden;box-shadow:0 0 0 3px #ffe7b4,0 6px 18px #0008;background:#1b3a55}
+#mapWrap canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#mapLeg{font-size:13px;text-align:center;line-height:1.6;margin:2px 0 6px}
+#mapZ{display:flex;gap:8px;justify-content:center;align-items:center;margin-bottom:6px}
 #mini{display:block;width:min(132px,28vw);height:min(132px,28vw);image-rendering:pixelated;border-radius:8px}
 #bossbar{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:min(380px,44vw);text-align:center;display:none;text-shadow:0 1px 0 #000a}
 #bossbar .bar{height:16px;background:rgba(0,0,0,.5);border:2px solid #000a;border-radius:9px;overflow:hidden;margin-top:2px}
@@ -308,6 +312,11 @@ body.touch #talkBtn{bottom:auto;top:56%;font-size:15px}
 <div id="talkM" class="ov mod"><div class="card panel">
   <div class="mhead"><h1 id="talkTitle">💬</h1><button class="xbtn" id="talkX" type="button">✕</button></div>
   <div id="talkBody"></div><button class="btn sm gray" id="talkClose" type="button">닫기 (Esc)</button></div></div>
+<div id="mapM" class="ov mod"><div class="card panel">
+  <div class="mhead"><h1>🗺 지도</h1><button class="xbtn" id="mapX" type="button">✕</button></div>
+  <div id="mapWrap"><canvas id="mapBase" width="240" height="240"></canvas><canvas id="mapMk" width="480" height="480"></canvas></div>
+  <div id="mapZ"><button class="btn sm gray" id="mapZm" type="button">－ 넓게</button><span id="mapSc"></span><button class="btn sm gray" id="mapZp" type="button">＋ 자세히</button></div>
+  <div id="mapLeg">🏘️ 마을 · 💧물 · 🌱씨앗 · 🔥불꽃 · 🌈무지개 정수 · 어두운 곳은 아직 가보지 않은 곳<br>M / Esc 로 닫기 · +/− 로 확대/축소</div></div></div>
 <div id="warpM" class="ov mod"><div class="card panel">
   <div class="mhead"><h1>🌀 워프게이트</h1><button class="xbtn" id="warpX" type="button">✕</button></div>
   <div id="warpBody"></div><button class="btn sm gray" id="warpClose" type="button">닫기 (Esc)</button></div></div>
@@ -1005,7 +1014,7 @@ const slime=(()=>{
   const outer=new THREE.MeshPhongMaterial({color:0xcfefff,transparent:true,opacity:.62,shininess:90,specular:0x99aabb});
   outer.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\n  float rim=1.0-abs(dot(normalize(vNormal),normalize(vViewPosition)));float ink=smoothstep(.66,.8,rim);gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.16,.09,.26),ink*.9);gl_FragColor.a=mix(gl_FragColor.a,1.0,ink);');};
   const body=new THREE.Mesh(SG(.5,32,22),outer);body.scale.set(1.02,.92,1.02);body.position.y=.46;sq.add(body);
-  const coreM=new THREE.MeshLambertMaterial({color:0x9fd4f0});const core=new THREE.Mesh(SG(.24,16,12),coreM);core.position.y=.36;sq.add(core);
+  const coreM=new THREE.MeshLambertMaterial({color:0x9fd4f0});const core=new THREE.Mesh(SG(.24,16,12),coreM);core.position.y=.36;core.visible=false;sq.add(core);  // 동그란 핵 제거(숨김)
   const shM=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.92});
   const sh1=new THREE.Mesh(SG(.075,10,8),shM);sh1.scale.set(1.7,1,.5);sh1.position.set(-.2,.74,.33);sh1.rotation.z=.6;sq.add(sh1);
   const sh2=new THREE.Mesh(SG(.032,8,6),shM);sh2.position.set(-.06,.8,.4);sq.add(sh2);
@@ -1561,10 +1570,11 @@ addEventListener('keydown',e=>{
   if(e.target&&(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT'))return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code))e.preventDefault();
   if(e.repeat)return;keys[e.code]=true;
-  if(modal){if(e.code==='Escape'||e.code==='KeyB'&&modal==='bag'||(e.code==='KeyT'&&(modal==='talk'||modal==='warp')))closeModal();return;}
+  if(modal){if(modal==='map'){if(e.code==='Equal'||e.code==='NumpadAdd')mapZoom(1);else if(e.code==='Minus'||e.code==='NumpadSubtract')mapZoom(-1);}
+    if(e.code==='Escape'||e.code==='KeyM'&&modal==='map'||e.code==='KeyB'&&modal==='bag'||(e.code==='KeyT'&&(modal==='talk'||modal==='warp')))closeModal();return;}
   if(!started||paused&&e.code!=='Escape'&&e.code!=='KeyP')return;
   if(e.code==='Digit1')changeForm('basic');else if(e.code==='Digit2')changeForm('fire');else if(e.code==='Digit3')changeForm('water');else if(e.code==='Digit4')changeForm('forest');
-  else if(e.code==='KeyM')toggleMute();
+  else if(e.code==='KeyM')openModal('map');
   else if(e.code==='Digit5')changeForm('rainbow');else if(e.code==='Digit6')useQs(0);else if(e.code==='Digit7')useQs(1);else if(e.code==='Digit8')useQs(2);
   else if(e.code==='KeyB'){bagTab=1;openModal('bag');}else if(e.code==='KeyF')openShop();else if(e.code==='KeyR')quickHeal();else if(e.code==='KeyT')interactNear();
   else if(e.code==='Escape'||e.code==='KeyP')toggleMenu();});
@@ -1792,9 +1802,9 @@ function refreshAll(){$('gold').textContent='💰 '+P.gold;refreshQBox();if(moda
 // --- 모달 (가방 / 상점) ---
 let modal=null,bagTab=1,shopTab=1;
 function openModal(name){if(!started||P.dead)return;if(paused&&!modal)return;modal=name;paused=true;
-  $('bagM').classList.toggle('show',name==='bag');$('shopM').classList.toggle('show',name==='shop');$('talkM').classList.toggle('show',name==='talk');$('warpM').classList.toggle('show',name==='warp');
-  if(name==='bag')renderBag();else if(name==='shop')renderShop();else if(name==='warp')renderWarp();else renderTalk();}
-function closeModal(){if(!modal)return;modal=null;paused=false;$('bagM').classList.remove('show');$('shopM').classList.remove('show');$('talkM').classList.remove('show');$('warpM').classList.remove('show');canvas.focus();}
+  $('bagM').classList.toggle('show',name==='bag');$('shopM').classList.toggle('show',name==='shop');$('talkM').classList.toggle('show',name==='talk');$('warpM').classList.toggle('show',name==='warp');$('mapM').classList.toggle('show',name==='map');
+  if(name==='bag')renderBag();else if(name==='shop')renderShop();else if(name==='warp')renderWarp();else if(name==='map')openMap();else renderTalk();}
+function closeModal(){if(!modal)return;modal=null;paused=false;$('bagM').classList.remove('show');$('shopM').classList.remove('show');$('talkM').classList.remove('show');$('warpM').classList.remove('show');$('mapM').classList.remove('show');mapJob++;canvas.focus();}
 function statLines(){const dm=Math.round((dmgMul()-1)*100);
   return `<div class="sub">💰 ${P.gold} · 🟣 젤리 ${P.jelly} · ❤️ ${Math.ceil(P.hp)}/${P.maxHp} · ⚔️ 공격력 +${dm}% · 👟 이속 +${P.upg.boots*6}%</div>`;}
 function renderBag(){
@@ -2489,6 +2499,9 @@ function updateCamera(dt){
   camera.position.set(cam.tx+Math.sin(cam.yaw)*cp*cam.dist,cam.ty+.8+Math.sin(cam.pitch)*cam.dist,cam.tz+Math.cos(cam.yaw)*cp*cam.dist);
   camera.lookAt(cam.tx,cam.ty+.9,cam.tz);
 }
+$('tr').addEventListener('click',()=>openModal('map'));
+$('mapX').addEventListener('click',closeModal);$('mapZp').addEventListener('click',()=>mapZoom(1));$('mapZm').addEventListener('click',()=>mapZoom(-1));
+$('mapM').addEventListener('wheel',e=>{if(modal==='map'){e.preventDefault();mapZoom(e.deltaY<0?1:-1);}},{passive:false});
 const miniCv=$('mini'),mg=miniCv.getContext('2d');
 const MW=64,miniBase=document.createElement('canvas');miniBase.width=miniBase.height=MW;
 const mbg=miniBase.getContext('2d'),miniImg=mbg.createImageData(MW,MW);let miniT=0,mx0=0,mz0=0;
@@ -2518,6 +2531,52 @@ function drawMini(dt){
   for(const e of enemies){if(e.dead||Math.abs(e.x-P.x)>MW/2||Math.abs(e.z-P.z)>MW/2)continue;mg.fillStyle=e.sp.tier===2?'#ff2a2a':'#ffb0b0';const r=e.sp.tier===2?3.6:1.8;mg.fillRect(px(e.x)-r/2,pz(e.z)-r/2,r,r);}
   if(midBoss){mg.strokeStyle='#ff4040';mg.lineWidth=2;mg.beginPath();mg.arc(px(midBoss.cx),pz(midBoss.cz),midBoss.R*S,0,6.283);mg.stroke();}
   mg.save();mg.translate(px(P.x),pz(P.z));mg.rotate(-P.yaw+Math.PI);mg.fillStyle='#fff';mg.strokeStyle='#000';mg.lineWidth=1.5;mg.beginPath();mg.moveTo(0,-5);mg.lineTo(4,4);mg.lineTo(-4,4);mg.closePath();mg.fill();mg.stroke();mg.restore();
+}
+/* ===================== 큰 지도 ===================== */
+const MAP_STEPS=[2,4,8,16],MAPN=240;let mapStep=1,mapJob=0,mapCx=0,mapCz=0;
+function mapColor(x,z){
+  if(gWet(x,z)){const d=gH(x,z);return d===0?[34,92,190]:d===1?[48,120,214]:[78,150,228];}
+  const t=gT(x,z);if(t===1)return[222,205,150];if(t===2)return[140,140,146];if(t===3)return[150,110,78];if(t===4)return[226,198,128];if(t===5)return[240,246,252];
+  const h=clamp((gH(x,z)-4)/8,0,1);return[Math.round(88-h*30),Math.round(168-h*40),Math.round(64-h*20)];}
+function openMap(){mapCx=Math.floor(P.x);mapCz=Math.floor(P.z);drawMapBase();drawMapMarkers();}
+function mapZoom(d){const n=clamp(mapStep+(d>0?-1:1),0,MAP_STEPS.length-1);if(n===mapStep)return;mapStep=n;drawMapBase();drawMapMarkers();}
+function drawMapBase(){
+  const job=++mapJob,step=MAP_STEPS[mapStep],cv=$('mapBase'),g=cv.getContext('2d'),img=g.createImageData(MAPN,MAPN);
+  g.fillStyle='#1b3a55';g.fillRect(0,0,MAPN,MAPN);
+  $('mapSc').textContent='가로 '+(MAPN*step)+'칸';
+  let row=0;
+  (function chunk(){if(job!==mapJob)return;const t0=performance.now();
+    while(row<MAPN&&performance.now()-t0<16){const z=mapCz+(row-MAPN/2)*step;
+      for(let i=0;i<MAPN;i++){const x=mapCx+(i-MAPN/2)*step,c=mapColor(x,z),o=(row*MAPN+i)*4,k=explored.has(ckey(Math.floor(x/CS),Math.floor(z/CS)))?1:.5;
+        img.data[o]=c[0]*k;img.data[o+1]=c[1]*k;img.data[o+2]=c[2]*k+(k<1?14:0);img.data[o+3]=255;}
+      row++;}
+    g.putImageData(img,0,0,0,0,MAPN,row);
+    if(row<MAPN)requestAnimationFrame(chunk);})();
+}
+function drawMapMarkers(){
+  const cv=$('mapMk'),g=cv.getContext('2d'),C=cv.width,step=MAP_STEPS[mapStep],ppb=C/(MAPN*step);  // 칸당 픽셀
+  const sx=x=>(x-mapCx)*ppb+C/2,sz=z=>(z-mapCz)*ppb+C/2,half=MAPN*step/2;
+  g.clearRect(0,0,C,C);g.textAlign='center';g.textBaseline='middle';
+  const pin=(wx,wz,icon,col,lab,sz2)=>{let x=sx(wx),y=sz(wz);const m=18,out=x<m||y<m||x>C-m||y>C-m;
+    if(out){const cx=C/2,dx=x-cx,dy=y-cx,k=Math.min((cx-m)/Math.abs(dx||1e-6),(cx-m)/Math.abs(dy||1e-6));x=cx+dx*k;y=cx+dy*k;
+      g.save();g.translate(x,y);g.rotate(Math.atan2(dy,dx));g.fillStyle=col;g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(22,0);g.lineTo(8,-9);g.lineTo(8,9);g.closePath();g.fill();g.stroke();g.restore();
+      x-=Math.cos(Math.atan2(dy,dx))*8;y-=Math.sin(Math.atan2(dy,dx))*8;}
+    g.beginPath();g.arc(x,y,(sz2||13),0,6.283);g.fillStyle=col;g.fill();g.lineWidth=2.5;g.strokeStyle='#fff';g.stroke();
+    g.font=((sz2||13)+1)+'px sans-serif';g.fillStyle='#fff';g.fillText(icon,x,y+1);
+    if(lab){g.font='bold 14px sans-serif';g.lineWidth=4;g.strokeStyle='#000';g.strokeText(lab,x,y-(sz2||13)-8);g.fillStyle='#ffe27a';g.fillText(lab,x,y-(sz2||13)-8);}};
+  // 마을
+  const gx0=Math.floor((mapCx-half)/VGRID)-1,gx1=Math.floor((mapCx+half)/VGRID)+1,gz0=Math.floor((mapCz-half)/VGRID)-1,gz1=Math.floor((mapCz+half)/VGRID)+1;
+  for(let gx=gx0;gx<=gx1;gx++)for(let gz=gz0;gz<=gz1;gz++){const V=vilCell(gx,gz);if(!V)continue;const vis=P.vq&&P.vq.vis&&P.vq.vis.includes(V.key);
+    if(Math.abs(V.x-mapCx)>half||Math.abs(V.z-mapCz)>half)continue;if(vis)pin(V.x,V.z,'🏘️','#c8892e',V.name,12);else pin(V.x,V.z,mapStep<=1?'🏘️':'','#7a6a58','',mapStep<=1?9:4);}
+  // 정수
+  for(const t of ['water','forest','fire']){const nx=nextSite(t);if(nx)pin(nx.s.x+.5,nx.s.z+.5,WP_ICON[t],'#'+ESS[t].c.toString(16).padStart(6,'0'),nx.lvl+'단계',13);}
+  if(P.rb)pin(P.rb.x+.5,P.rb.z+.5,'🌈','#d95ab8',P.rb.lvl+'단계',15);
+  if(midBoss){g.strokeStyle='#ff4040';g.lineWidth=3;g.beginPath();g.arc(sx(midBoss.cx),sz(midBoss.cz),Math.max(5,midBoss.R*ppb),0,6.283);g.stroke();}
+  // 플레이어
+  g.save();g.translate(sx(P.x),sz(P.z));g.rotate(-P.yaw+Math.PI);g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=2.5;g.beginPath();g.moveTo(0,-11);g.lineTo(8,9);g.lineTo(0,5);g.lineTo(-8,9);g.closePath();g.fill();g.stroke();g.restore();
+  if(!P.rbDummy){g.font='bold 13px sans-serif';g.lineWidth=4;g.strokeStyle='#000';g.strokeText('나',sx(P.x),sz(P.z)+22);g.fillStyle='#fff';g.fillText('나',sx(P.x),sz(P.z)+22);}
+  // 좌표 눈금: 100칸 스케일바
+  const bar=100*ppb;g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=3;g.strokeRect(14,C-22,bar,6);g.fillRect(14,C-22,bar,6);g.font='bold 13px sans-serif';g.textAlign='left';g.strokeText('100칸',20+bar,C-18);g.fillText('100칸',20+bar,C-18);g.textAlign='center';
 }
 const WP_ICON={water:'💧',forest:'🌱',fire:'🔥',vil:'🏘️',rainbow:'🌈'},WP_NAME={water:'물의 정수',forest:'씨앗의 정수',fire:'불꽃의 정수',vil:'별빛 마을',rainbow:'무지개의 정수'},wps={};
 const _vw=new THREE.Vector3();
@@ -2653,7 +2712,7 @@ $('contBtn').addEventListener('click',()=>{$('win').classList.remove('show');});
 requestAnimationFrame(frame);
 // 디버그/테스트용
 window.__game={projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
-  start:()=>$('startBtn').click(),rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
+  start:()=>$('startBtn').click(),openMap,rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
 })();
 </script>
 </body>
