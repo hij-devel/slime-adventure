@@ -1176,11 +1176,11 @@ function spawnMidBoss(){
     if(!gWet(ix,iz)&&gH(ix,iz)>WL&&!OBget(ix,iz)&&Math.abs(gH(ix,iz)-P.y)<=1.5){bx=x;bz=z;}}if(bx!==null)break;}
   if(bx===null){bx=P.x+2.5;bz=P.z;}
   const cx=(P.x+bx)/2,cz=(P.z+bz)/2,R=12;
-  const sp=Object.assign({},base,{r:base.r*1.5,h:base.h*1.5,hitR:base.hitR*1.5,range:base.range*1.35,aggro:80,hp:Math.round(base.hp*2.2),spd:base.spd*1.05});
+  const sp=Object.assign({},base,{r:base.r*1.5,h:base.h*1.5,hitR:base.hitR*1.5,range:base.range*1.35,aggro:80,hp:Math.round(base.hp*1.4),spd:base.spd*.95,wind:base.wind*1.15,rec:base.rec*1.2});
   const e=spawnEnemy(kind,bx,bz,null,sp);
   const lv=P.level,hpM=1+.25*(lv-1),dmgM=1+.15*(lv-1);
-  e.lv=lv;e.maxHp=e.hp=Math.round(sp.hp*hpM);e.dmg=Math.max(2,Math.round(base.dmg*dmgM*1.1*2)/2);
-  e.mid=true;e.base=base.n;e.milestone=m;e.scl=1.5;e.g.scale.setScalar(1.5);e.leash=999;e.hx=cx;e.hz=cz;e.state='chase';e.cd=1.8;e.ph=0;e.enr=false;
+  e.lv=lv;e.maxHp=e.hp=Math.round(sp.hp*hpM);e.dmg=Math.max(2,Math.round(base.dmg*dmgM*.75*2)/2);
+  e.mid=true;e.base=base.n;e.milestone=m;e.scl=1.5;e.g.scale.setScalar(1.5);e.leash=999;e.hx=cx;e.hz=cz;e.state='chase';e.cd=2.6;e.ph=0;e.enr=false;
   const gm=new THREE.MeshBasicMaterial({color:0xffd23a}),crown=new THREE.Group();
   crown.add(new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.16,10),gm));
   for(let i=0;i<5;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.1,.3,4),gm),a=i/5*6.283;c.position.set(Math.cos(a)*.36,.22,Math.sin(a)*.36);crown.add(c);}
@@ -1222,10 +1222,14 @@ function tickMidBoss(dt){
       if(midTouchT<=0){midTouchT=3.5;toast('🚧 장벽! 중간보스를 쓰러뜨려야 나갈 수 있어요',2.2);sfx('warn');}}
     if(d>m.R-2.2&&Math.random()<dt*14)emit(m.cx+dx/d*m.R,P.y+.5+Math.random()*1.5,m.cz+dz/d*m.R,2,0xff6a6a,{spd:.6,up:.8,life:.5,size:.22,grav:0});}
   {const dx=e.x-m.cx,dz=e.z-m.cz,d=Math.hypot(dx,dz),lim=m.R-e.r-.2;if(d>lim){e.x=m.cx+dx/d*lim;e.z=m.cz+dz/d*lim;}}
+  // 일반 몬스터는 장벽 근처에도 못 들어와요 (안에 있던 몬스터는 밖으로 밀어내요)
+  for(const o of enemies){if(o===e||o.dead)continue;const dx=o.x-m.cx,dz=o.z-m.cz,d=Math.hypot(dx,dz),lim=m.R+2.2+o.r;
+    if(d<lim){const nx=d>.01?dx/d:1,nz=d>.01?dz/d:0;o.x=m.cx+nx*lim;o.z=m.cz+nz*lim;o.hx=o.x;o.hz=o.z;o.y=Math.max(o.y,groundTop(o.x,o.z,o.r));o.vy=0;o.kx=o.kz=0;
+      if(o.state!=='idle'){o.state='idle';o.wt=1.5;o.cd=1;}}}
   // 체력 구간마다 사과, 절반 이하면 분노
   const f=e.hp/e.maxHp;
   while(e.ph<3&&f<=[.75,.5,.25][e.ph]){e.ph++;drop('apple',P.x,P.z,P.y,2);toast('🍎 보스가 흔들려요! 사과가 떨어졌어요',2.5);}
-  if(!e.enr&&f<=.5){e.enr=true;e.sp.spd*=1.25;e.sp.rec*=.75;e.sp.wind*=.85;toast('💢 중간보스가 분노했어요!',3);sfx('warn');emit(e.x,e.y+1,e.z,50,0xff3030,{spd:5,up:4,life:.8,size:.32});}
+  if(!e.enr&&f<=.5){e.enr=true;e.sp.spd*=1.15;e.sp.rec*=.85;toast('💢 중간보스가 분노했어요!',3);sfx('warn');emit(e.x,e.y+1,e.z,50,0xff3030,{spd:5,up:4,life:.8,size:.32});}
 }
 
 /* ===================== 월드 요소 업데이트 ===================== */
