@@ -187,7 +187,7 @@ body.touch .ft{font-size:15px}
 <div id="hud">
   <div id="lcol"><div id="tl" class="panel">
     <div id="hpwrap"><span>❤️</span><div id="hpbar"><div id="hpfill"></div></div><span id="hptxt">12/12</span></div>
-    <div id="frow"><span id="fname">슬라임</span><span><span id="gold">🪙 0</span> <span id="jelly">🟣 0</span></span></div>
+    <div id="frow"><span id="fname">슬라임</span><span><span id="gold">💰 0</span> <span id="jelly">🟣 0</span></span></div>
     <div id="xprow"><b id="lv">Lv.1</b><div id="xpbar"><i id="xpfill"></i></div><span id="xptxt"></span></div>
     <div class="more"><div style="font-size:12px;margin-top:3px;opacity:.9">🗺 탐험 구역 <span id="expl">0</span></div>
     <div id="quest"></div></div><span class="tip">▾ 눌러서 자세히</span></div>
@@ -338,6 +338,7 @@ function region(rx,rz){
     const off=(k,rx_)=>forced?(rx_===0?34+R(k)*7:23+R(k)*7):22+R(k)*19;
     const L={x:Math.floor(rx*REG+off(2,rx)),z:Math.floor(rz*REG+off(3,rz)),id:key,h:5};
     L.kind=forced?LAIR_KINDS[(rx===0?1:0)+(rz===0?2:0)]:LAIR_KINDS[Math.floor(R(4)*4)];
+    if(!forced){const B=biome(L.x+.5,L.z+.5);if(B.d>.5)L.kind='scorpking';else if(B.s>.5)L.kind='yeti';}
     L.h=clamp(Math.round(baseF(L.x+.5,L.z+.5)),5,8);r.lair=L;
   }
   if(R(10)<.6){const x=Math.floor(rx*REG+10+R(11)*44),z=Math.floor(rz*REG+10+R(12)*44);
@@ -604,13 +605,18 @@ function genSpecs(cx,cz){
   const wets=[];for(let x=x0;x<x0+CS;x++)for(let z=z0;z<z0+CS;z++)if(gWet(x,z))wets.push([x,z]);
   if(wets.length){const n=Math.min(2,1+Math.floor(wets.length/60));for(let k=0;k<n;k++){const w=wets[Math.floor(R()*wets.length)];S.items.push({type:R()<.18?'gem':'jelly',x:w[0]+.5,z:w[1]+.5,y:gH(w[0],w[1])+.05});}}
   // 동물
-  const cnt=6+Math.floor(R()*3);let placed=0,packKind=null;
+  const cnt=6+Math.floor(R()*3);let placed=0,packKind=null,packTy=-1;
+  const pickKind=(x,z,pm,ty)=>{
+    if(ty===4){if(R()<pm+.15)return R()<.55?'camel':'scorpion';return R()<.55?'scorpion':'snake';}
+    if(ty===5){if(R()<pm+.2)return R()<.5?'wolf':'goat';return R()<.75?'penguin':'rabbit';}
+    if(R()<pm){const a=['deer','pig','raccoon'];if(nF(x*.09,z*.09)>.5)a.push('wolf','wolf');if(gH(x,z)>=8)a.push('goat','goat');return a[Math.floor(R()*a.length)];}
+    return ['rabbit','squirrel','frog','fox','snail'][Math.floor(R()*5)];};
   for(let k=0;k<cnt*2&&placed<cnt;k++){const [x,z]=rcell();if(!ok(x,z)||Math.hypot(x,z)<12)continue;
-    const d=Math.hypot(x,z),pm=clamp((d-20)/90,0,.7);let kind;
-    if(packKind&&R()<.5)kind=packKind;   // 무리 짓기
-    else if(R()<pm)kind=['deer','pig','raccoon'][Math.floor(R()*3)];else kind=['rabbit','squirrel','frog'][Math.floor(R()*3)];
+    const d=Math.hypot(x,z),pm=clamp((d-20)/90,0,.7),ty=gT(x,z);let kind;
+    if(packKind&&packTy===ty&&R()<.5)kind=packKind;   // 무리 짓기
+    else kind=pickKind(x,z,pm,ty);
     if(kind==='frog'){let w=false;for(let dx=-4;dx<=4&&!w;dx++)for(let dz=-4;dz<=4;dz++)if(gWet(x+dx,z+dz)){w=true;break;}if(!w)kind=R()<.5?'rabbit':'squirrel';}
-    packKind=kind;S.enemies.push({kind,x:x+.5,z:z+.5});occ.add(K(x,z));placed++;}
+    packKind=kind;packTy=ty;S.enemies.push({kind,x:x+.5,z:z+.5});occ.add(K(x,z));placed++;}
   return S;
 }
 
@@ -889,6 +895,49 @@ function buildBoar(){const c=mk(),{bx,leg}=c;
   bx(.08,.34,.08,0x3a2a20,0,1.5,-.95);
   leg(-.3,.6,.28,.7,0x3a2a20);leg(.3,.6,.28,.7,0x3a2a20);leg(-.3,-.6,.28,.7,0x3a2a20);leg(.3,-.6,.28,.7,0x3a2a20);return c;}
 
+function buildFox(){const c=mk(),{bx,leg}=c;
+  bx(.42,.38,.78,0xe8782a,0,.45,0);bx(.3,.2,.5,0xfff0dc,0,.34,.04);bx(.36,.32,.34,0xf08a38,0,.68,.46);bx(.2,.14,.2,0xffffff,0,.6,.68);bx(.07,.07,.05,0x222,0,.66,.8);
+  [-1,1].forEach(s=>{bx(.11,.24,.08,0xe8782a,s*.12,.96,.4);bx(.08,.1,.06,0x222,s*.12,1.1,.4);bx(.06,.07,.04,EYE,s*.1,.72,.64);});
+  bx(.24,.24,.64,0xf08a38,0,.5,-.62);bx(.25,.25,.2,0xffffff,0,.5,-1.0);
+  leg(-.12,.26,.1,.24,0x2a1c14);leg(.12,.26,.1,.24,0x2a1c14);leg(-.12,-.26,.1,.24,0x2a1c14);leg(.12,-.26,.1,.24,0x2a1c14);return c;}
+function buildSnail(){const c=mk(),{bx}=c;
+  bx(.32,.14,.8,0xd9cdb0,0,.1,0);bx(.26,.2,.26,0xe4d9bd,0,.24,.42);
+  bx(.46,.46,.46,0x8a5a2e,0,.45,-.1);bx(.32,.32,.32,0xb98450,0,.5,-.1);bx(.18,.18,.18,0x8a5a2e,0,.52,-.1);
+  [-1,1].forEach(s=>{bx(.04,.26,.04,0xd9cdb0,s*.09,.46,.5);bx(.08,.08,.08,EYE,s*.09,.62,.52);});return c;}
+function buildScorpion(){const c=mk(),{bx,leg}=c;
+  bx(.58,.2,.8,0xc99a3e,0,.3,0);bx(.4,.16,.34,0xd8ac4e,0,.4,.38);[-1,1].forEach(s=>{bx(.06,.06,.04,EYE,s*.1,.5,.56);
+    bx(.1,.1,.42,0xb98530,s*.3,.34,.62);bx(.22,.12,.18,0xd8ac4e,s*.3,.34,.9);bx(.08,.1,.14,0xb98530,s*.38,.34,1.04);});
+  bx(.16,.16,.3,0xb98530,0,.42,-.5);bx(.14,.16,.14,0xc99a3e,0,.56,-.7);bx(.14,.18,.14,0xc99a3e,0,.74,-.7);bx(.14,.14,.2,0xc99a3e,0,.9,-.56);bx(.08,.14,.2,0xe53935,0,.86,-.38);
+  leg(-.3,.2,.06,.22,0x8a6420);leg(.3,.2,.06,.22,0x8a6420);leg(-.3,-.2,.06,.22,0x8a6420);leg(.3,-.2,.06,.22,0x8a6420);return c;}
+function buildSnake(){const c=mk(),{bx}=c;
+  for(let k=0;k<7;k++)bx(.2-k*.008,.18,.3,k%2?0xd4c23a:0x4a8a2e,Math.sin(k*1.1)*.08,.1,-.9+k*.3);
+  bx(.3,.2,.34,0x5c9a38,0,.14,1.0);[-1,1].forEach(s=>bx(.06,.07,.05,0xe53935,s*.1,.22,1.16));bx(.04,.02,.16,0xe53935,0,.1,1.28);return c;}
+function buildPenguin(){const c=mk(),{bx,leg}=c;
+  bx(.5,.7,.4,0x23262e,0,.62,0);bx(.34,.5,.06,0xf4f4f4,0,.58,.2);bx(.36,.34,.34,0x23262e,0,1.14,.04);bx(.22,.08,.2,0xff9a1a,0,1.08,.28);
+  [-1,1].forEach(s=>{bx(.06,.07,.04,0xffffff,s*.1,1.2,.22);bx(.04,.04,.03,EYE,s*.1,1.2,.24);bx(.08,.4,.22,0x23262e,s*.3,.64,0);});
+  leg(-.12,.04,.16,.14,0xff9a1a);leg(.12,.04,.16,.14,0xff9a1a);return c;}
+function buildWolf(){const c=mk(),{bx,leg}=c;
+  bx(.7,.7,1.4,0x8a909a,0,.98,0);bx(.55,.5,.5,0xa2a8b2,0,1.1,.5);bx(.62,.62,.6,0x9aa0aa,0,1.34,.95);bx(.34,.28,.4,0xc4c9d0,0,1.2,1.34);bx(.14,.1,.06,0x222,0,1.3,1.56);
+  [-1,1].forEach(s=>{bx(.14,.26,.1,0x6a707a,s*.2,1.76,.85);bx(.08,.08,.05,0xffd23a,s*.2,1.42,1.26);bx(.04,.06,.06,EYE,s*.2,1.42,1.28);});
+  bx(.2,.2,.7,0x7a808a,0,1.1,-.95);bx(.18,.18,.3,0xc4c9d0,0,1.0,-1.4);
+  leg(-.24,.52,.2,.62,0x6a707a);leg(.24,.52,.2,.62,0x6a707a);leg(-.24,-.52,.2,.62,0x6a707a);leg(.24,-.52,.2,.62,0x6a707a);return c;}
+function buildGoat(){const c=mk(),{bx,leg}=c;
+  bx(.58,.6,1.0,0xf0ecdf,0,.92,0);bx(.3,.5,.3,0xf0ecdf,0,1.4,.52);bx(.36,.34,.44,0xf6f2e6,0,1.78,.66);bx(.2,.16,.2,0xd8d0bc,0,1.7,.92);
+  bx(.12,.26,.1,0xb8b098,0,1.5,.98);
+  [-1,1].forEach(s=>{bx(.08,.34,.08,0x6e5a3a,s*.12,2.1,.52);bx(.08,.08,.26,0x6e5a3a,s*.12,2.26,.4);bx(.14,.08,.08,0xf0ecdf,s*.26,1.84,.62);bx(.05,.06,.04,EYE,s*.15,1.82,.88);});
+  bx(.1,.16,.1,0xf0ecdf,0,1.1,-.56);
+  leg(-.2,.38,.12,.62,0xcfc6b0);leg(.2,.38,.12,.62,0xcfc6b0);leg(-.2,-.38,.12,.62,0xcfc6b0);leg(.2,-.38,.12,.62,0xcfc6b0);return c;}
+function buildCamel(){const c=mk(),{bx,leg}=c;
+  bx(.8,.8,1.6,0xc9a068,0,1.6,0);bx(.5,.5,.5,0xb98d52,0,2.2,.3);bx(.5,.5,.5,0xb98d52,0,2.2,-.45);bx(.3,1.0,.3,0xc9a068,0,2.2,.9);
+  bx(.4,.4,.56,0xd4ad74,0,2.75,1.1);bx(.26,.22,.2,0xe4c590,0,2.62,1.44);[-1,1].forEach(s=>{bx(.08,.1,.1,0xc9a068,s*.16,3.0,1.0);bx(.06,.07,.04,EYE,s*.18,2.8,1.36);});
+  bx(.14,.5,.14,0xb98d52,0,1.7,-.88);
+  leg(-.28,.55,.18,1.1,0xb08a4e);leg(.28,.55,.18,1.1,0xb08a4e);leg(-.28,-.55,.18,1.1,0xb08a4e);leg(.28,-.55,.18,1.1,0xb08a4e);return c;}
+function buildYeti(){const c=mk(),{bx,leg}=c;
+  bx(1.4,1.5,1.2,0xe9f1f8,0,1.7,0);bx(1.1,.5,.9,0xd2e2ef,0,2.5,.1);bx(.9,.9,.8,0xeff5fa,0,2.45,.62);bx(.6,.5,.1,0x6f9fc8,0,2.38,1.05);bx(.5,.14,.1,0x2b4a6a,0,2.18,1.08);
+  [-1,1].forEach(s=>{bx(.1,.12,.06,0xff5a5a,s*.18,2.5,1.1);bx(.34,1.4,.34,0xe9f1f8,s*.9,1.9,.2);bx(.38,.3,.4,0xc4d6e6,s*.9,1.15,.28);bx(.08,.3,.08,0xfff,s*.14,2.0,1.1);
+    bx(.12,.5,.12,0xeaf6ff,s*.35,3.0,.6);});
+  leg(-.4,0,.5,.95,0xc4d6e6);leg(.4,0,.5,.95,0xc4d6e6);return c;}
+
 const SP={
   rabbit:{n:'토끼',tier:0,hp:3,spd:3.4,r:.3,h:1.2,aggro:7,style:'bite',range:1.1,wind:.35,dmg:1,hitR:1.1,rec:.9,hop:5,build:buildRabbit},
   squirrel:{n:'다람쥐',tier:0,hp:3,spd:4,r:.28,h:1.2,aggro:8,style:'bite',range:1.1,wind:.3,dmg:1,hitR:1.05,rec:.8,hop:5,build:buildSquirrel},
@@ -899,6 +948,16 @@ const SP={
   tiger:{n:'호랑이',tier:2,hp:38,spd:4.8,r:.8,h:2.3,aggro:11,style:'pounce',range:6.5,wind:.6,dmg:3,hitR:1.9,leapV:8.5,rec:.9,hop:10,build:buildTiger},
   leopard:{n:'표범',tier:2,hp:32,spd:6.2,r:.7,h:2,aggro:11,style:'dash',range:6.5,wind:.35,dmg:3,hitR:1.6,dashSpd:15,dur:.5,rec:.7,hop:10,build:buildLeopard},
   bear:{n:'곰',tier:2,hp:54,spd:3.4,r:.9,h:2.8,aggro:10,style:'slam',range:3.3,wind:.9,dmg:4,hitR:3.6,rec:1.1,hop:10,build:buildBear},
+  fox:{n:'여우',tier:0,hp:4,spd:4.2,r:.3,h:1.1,aggro:8,style:'pounce',range:2.6,wind:.35,dmg:1,hitR:1.1,leapV:6,rec:.9,hop:5,build:buildFox},
+  snail:{n:'달팽이',tier:0,hp:7,spd:1.5,r:.3,h:.9,aggro:5,style:'bite',range:1.1,wind:.55,dmg:1,hitR:1,rec:1.2,build:buildSnail},
+  scorpion:{n:'전갈',tier:0,hp:6,spd:3.2,r:.34,h:1,aggro:8,style:'pounce',range:2.4,wind:.4,dmg:1,hitR:1.1,leapV:5.5,rec:.9,hop:4,build:buildScorpion},
+  snake:{n:'뱀',tier:0,hp:4,spd:3.6,r:.28,h:.6,aggro:8,style:'dash',range:3,wind:.3,dmg:1,hitR:1,dashSpd:9,dur:.35,rec:.9,build:buildSnake},
+  penguin:{n:'펭귄',tier:0,hp:5,spd:2.8,r:.3,h:1.4,aggro:7,style:'dash',range:3,wind:.4,dmg:1,hitR:1.05,dashSpd:8,dur:.4,rec:1,hop:4,build:buildPenguin},
+  wolf:{n:'늑대',tier:1,hp:12,spd:5,r:.5,h:2,aggro:11,style:'pounce',range:4.5,wind:.45,dmg:2,hitR:1.3,leapV:7,rec:.9,build:buildWolf},
+  goat:{n:'염소',tier:1,hp:11,spd:3.8,r:.45,h:2.4,aggro:9,style:'dash',range:4,wind:.5,dmg:2,hitR:1.2,dashSpd:11,dur:.45,rec:1,hop:6,build:buildGoat},
+  camel:{n:'낙타',tier:1,hp:16,spd:3.2,r:.6,h:3.2,aggro:8,style:'dash',range:4.2,wind:.6,dmg:2,hitR:1.4,dashSpd:9.5,dur:.5,rec:1.1,build:buildCamel},
+  yeti:{n:'설인',tier:2,hp:60,spd:3.6,r:.9,h:3.2,aggro:10,style:'slam',range:3.4,wind:.9,dmg:4,hitR:3.6,rec:1.1,hop:10,build:buildYeti},
+  scorpking:{n:'전갈왕',tier:2,hp:46,spd:4.2,r:.85,h:2.4,aggro:11,style:'pounce',range:6,wind:.6,dmg:3,hitR:1.9,leapV:8,rec:.9,hop:10,sc:2.7,build:buildScorpion},
   boar:{n:'맷돼지',tier:2,hp:44,spd:4,r:.8,h:2.1,aggro:11,style:'dash',range:7.5,wind:.75,dmg:3,hitR:1.8,dashSpd:12.5,dur:.85,rec:1.1,hop:10,build:buildBoar}
 };
 const enemies=[];
@@ -906,7 +965,7 @@ const ringMat=new THREE.MeshBasicMaterial({color:0xff2a1a,transparent:true,opaci
 /* ===================== 속성 (불 > 씨앗 > 물 > 불) / 정수 단계 ===================== */
 const EICON={fire:'🔥',water:'💧',forest:'🌱'},ELC={fire:new THREE.Color(0xff3a1a),water:new THREE.Color(0x2f7cff),forest:new THREE.Color(0x33c243)};
 const BEATS={water:'fire',fire:'forest',forest:'water'};
-const ELEM_PRIMARY={rabbit:null,squirrel:'forest',frog:'water',deer:'forest',pig:'fire',raccoon:'water',tiger:'fire',leopard:'water',bear:'forest',boar:'fire'};
+const ELEM_PRIMARY={fox:null,snail:'forest',scorpion:'fire',snake:'forest',penguin:'water',wolf:null,goat:'forest',camel:'fire',yeti:'water',scorpking:'fire',rabbit:null,squirrel:'forest',frog:'water',deer:'forest',pig:'fire',raccoon:'water',tiger:'fire',leopard:'water',bear:'forest',boar:'fire'};
 function elemFor(kind,x,z){const E=['fire','water','forest'],pr=ELEM_PRIMARY[kind];if(SP[kind].tier===2)return pr;
   const a=Math.floor(x*3),b=Math.floor(z*3),h=h01(a,b,11);if(pr&&h<.6)return pr;const o=pr?E.filter(k=>k!==pr):E;return o[Math.floor(h01(a,b,12)*o.length)%o.length];}
 function setElem(e,el){e.el=el;for(const m of e.mats){if(!m.userData.c0)m.userData.c0=m.color.clone();m.color.copy(m.userData.c0).lerp(ELC[el],.3);}}
@@ -918,7 +977,7 @@ const eb=(k,f)=>ESSB[k][essLvOf(f)-1];
 function nextSite(t){const l=(P.essLv[t]||0)+1;if(l>3)return null;return {s:l===1?SITES[t]:SITES2[t][l-2],lvl:l};}
 function spawnEnemy(kind,x,z,home,spo){
   const sp=spo||SP[kind],b=sp.build(),g=b.g;
-  const s=sp.tier===0?.9:1;g.scale.setScalar(s);scene.add(g);
+  const s=(sp.sc||1)*(sp.tier===0?.9:1);g.scale.setScalar(s);scene.add(g);
   const dist=Math.hypot(x,z),boss=sp.tier===2,lv=1+Math.floor(dist/48)+(boss?1:0),hpM=1+.25*(lv-1),dmgM=1+.15*(lv-1);
   const e={kind,sp,lv,dmg:Math.round(sp.dmg*dmgM*2)/2,x,z,y:groundTop(x,z,sp.r),vy:0,kx:0,kz:0,yaw:rand(0,6.28),hp:Math.round(sp.hp*hpM),maxHp:Math.round(sp.hp*hpM),r:sp.r,g,mats:Object.values(b.mats),legs:b.legs,blob:makeBlob(),
     state:'idle',stT:0,wt:rand(0,2),wdx:0,wdz:0,cd:rand(0,1),hurtT:0,spinT:0,burn:0,hx:x,hz:z,wander:sp.tier===2?3:9,leash:sp.tier===2?24:20,onGround:false,t:rand(0,9),anim:0,
@@ -1124,7 +1183,7 @@ $('snd').addEventListener('pointerdown',e=>{e.stopPropagation();toggleMute();});
 /* ===================== 퀘스트 / HUD ===================== */
 const DIRS=['북','북동','동','남동','남','남서','서','북서'];
 const dirText=(dx,dz)=>{const a=Math.atan2(dx,-dz),i=((Math.round(a/(Math.PI/4))%8)+8)%8;return DIRS[i]+'쪽 '+Math.round(Math.hypot(dx,dz))+'m';};
-const KIND_N={boar:'맷돼지',tiger:'호랑이',bear:'곰',leopard:'표범'};
+const KIND_N={boar:'맷돼지',tiger:'호랑이',bear:'곰',leopard:'표범',yeti:'설인',scorpking:'전갈왕'};
 function nearestLair(){let best=null,bd=1e9;const rx=Math.floor(P.x/REG),rz=Math.floor(P.z/REG);
   for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const L=region(rx+a,rz+b).lair;if(!L||defeated.has(L.id))continue;const d=Math.hypot(L.x-P.x,L.z-P.z);if(d<bd){bd=d;best=L;}}return best;}
 function refreshQuest(){
@@ -1229,7 +1288,7 @@ function resetEcon(){Object.assign(P,{gold:0,bag:{apple:0,potS:0,potL:0,atk:0,de
 const GOLD_BASE=[3,9,55];
 function dropGold(x,z,y,total,n){total=Math.max(1,Math.round(total));n=Math.min(n,total);const v=Math.floor(total/n);let rest=total-v*n;
   for(let k=0;k<n;k++){const a=Math.random()*6.28,r=rand(.3,1.2);addItem('coin',x+Math.cos(a)*r,z+Math.sin(a)*r,y,undefined,undefined,v+(k===0?rest:0));}}
-function giveGold(n,show){P.gold+=n;if(show!==false)floatText('+'+n+' 🪙',P.x,P.y+1.6,P.z,'#ffe36e');}
+function giveGold(n,show){P.gold+=n;if(show!==false)floatText('+'+n+' 💰',P.x,P.y+1.6,P.z,'#ffe36e');}
 // --- 아이템 정의 ---
 const IT={
   apple:{ic:'🍎',n:'사과',d:'체력 4 회복',sell:5,use:()=>{heal(4);P.healAcc=0;return '🍎 체력 +4';}},
@@ -1251,23 +1310,25 @@ function useItem(k,quiet){
 function quickHeal(){if(P.dead||!started||paused)return;for(const k of ['apple','potS','potL'])if(P.bag[k]>0&&P.hp<P.maxHp){useItem(k);return;}
   toast(P.hp>=P.maxHp?'체력이 이미 가득해요':'회복 아이템이 없어요 (상점에서 구매)',1.8);}
 // --- 퀘스트 ---
-const QK={rabbit:['🐰','토끼'],squirrel:['🐿️','다람쥐'],frog:['🐸','개구리'],deer:['🦌','사슴'],pig:['🐷','돼지'],raccoon:['🦝','너구리'],any:['⚔️','몬스터']};
+const QK={fox:['🦊','여우'],snail:['🐌','달팽이'],scorpion:['🦂','전갈'],snake:['🐍','뱀'],penguin:['🐧','펭귄'],wolf:['🐺','늑대'],goat:['🐐','염소'],camel:['🐫','낙타'],rabbit:['🐰','토끼'],squirrel:['🐿️','다람쥐'],frog:['🐸','개구리'],deer:['🦌','사슴'],pig:['🐷','돼지'],raccoon:['🦝','너구리'],any:['⚔️','몬스터']};
 const QLIST=[
   {t:'kill',k:'rabbit',n:5,g:25,xp:20},{t:'kill',k:'squirrel',n:5,g:30,xp:25},{t:'kill',k:'frog',n:4,g:35,xp:30},
   {t:'jelly',n:15,g:30,xp:20},{t:'kill',k:'any',n:12,g:60,xp:50,item:'potS'},{t:'kill',k:'deer',n:3,g:70,xp:70},
   {t:'kill',k:'pig',n:3,g:70,xp:70},{t:'level',n:5,g:90,xp:0,item:'potS'},{t:'kill',k:'raccoon',n:3,g:80,xp:80},
   {t:'ess',n:2,g:120,xp:80,item:'atk'},{t:'kill',k:'rabbit',n:12,g:90,xp:60},{t:'boss',n:1,g:220,xp:160,item:'potL'},
-  {t:'kill',k:'any',n:40,g:200,xp:150,item:'def'},{t:'level',n:10,g:200,xp:0,item:'potL'},{t:'jelly',n:60,g:120,xp:80}
+  {t:'kill',k:'any',n:40,g:200,xp:150,item:'def'},{t:'level',n:10,g:200,xp:0,item:'potL'},{t:'jelly',n:60,g:120,xp:80},
+  {t:'kill',k:'fox',n:6,g:90,xp:70},{t:'kill',k:'scorpion',n:6,g:130,xp:100},{t:'kill',k:'penguin',n:6,g:130,xp:100},{t:'kill',k:'wolf',n:4,g:160,xp:130,item:'potS'},{t:'kill',k:'goat',n:4,g:160,xp:130},{t:'kill',k:'camel',n:3,g:180,xp:150,item:'atk'}
 ];
+const QBIO={scorpion:'사막',snake:'사막',camel:'사막',penguin:'설원',goat:'설산',wolf:'숲·설원'};
 function qDef(i){
   if(i<QLIST.length)return QLIST[i];
-  const j=i-QLIST.length,kinds=['rabbit','squirrel','frog','deer','pig','raccoon','any','jelly','boss'],k=kinds[j%kinds.length],r=1+Math.floor(j/kinds.length);
+  const j=i-QLIST.length,kinds=['rabbit','squirrel','frog','deer','pig','raccoon','any','jelly','boss','fox','wolf','goat','snail'],k=kinds[j%kinds.length],r=1+Math.floor(j/kinds.length);
   if(k==='jelly')return {t:'jelly',n:30+r*20,g:80+r*30,xp:60+r*20};
   if(k==='boss')return {t:'boss',n:1+Math.floor(r/2),g:200+r*80,xp:150+r*60,item:'potL'};
-  const big=['deer','pig','raccoon','any'].includes(k);return {t:'kill',k,n:(big?5:8)+r*3,g:(big?100:60)+r*35,xp:(big?90:50)+r*25,item:r%2?'potS':null};
+  const big=['deer','pig','raccoon','wolf','goat','camel','any'].includes(k);return {t:'kill',k,n:(big?5:8)+r*3,g:(big?100:60)+r*35,xp:(big?90:50)+r*25,item:r%2?'potS':null};
 }
 function qText(d){
-  if(d.t==='kill')return d.k==='any'?'⚔️ 몬스터 '+d.n+'마리 처치':QK[d.k][0]+' '+QK[d.k][1]+' '+d.n+'마리 사냥';
+  if(d.t==='kill')return d.k==='any'?'⚔️ 몬스터 '+d.n+'마리 처치':QK[d.k][0]+' '+QK[d.k][1]+' '+d.n+'마리 사냥'+(QBIO[d.k]?' ('+QBIO[d.k]+')':'');
   if(d.t==='jelly')return '🟣 젤리 '+d.n+'개 모으기';
   if(d.t==='level')return '⭐ 레벨 '+d.n+' 달성';
   if(d.t==='ess')return '✨ 정수 강화 합계 '+d.n+'단계';
@@ -1277,7 +1338,7 @@ function qText(d){
 const qShort=d=>d.t==='kill'?(d.k==='any'?'⚔️ 몬스터':QK[d.k][0]+' '+QK[d.k][1]):d.t==='jelly'?'🟣 젤리':d.t==='level'?'⭐ 레벨':d.t==='ess'?'✨ 정수':'👑 보스';
 const qAbs=d=>d.t==='level'?P.level:d.t==='ess'?(P.essLv.fire||0)+(P.essLv.water||0)+(P.essLv.forest||0):null;
 function fillQuests(){while(P.quests.length<3){const id=P.qNext++,d=qDef(id);P.quests.push({id,p:d.t==='level'||d.t==='ess'?0:0});}}
-function qRewardText(d){return '🪙'+d.g+(d.xp?' · ⭐'+d.xp+'XP':'')+(d.item?' · '+IT[d.item].ic+IT[d.item].n:'');}
+function qRewardText(d){return '💰'+d.g+(d.xp?' · ⭐'+d.xp+'XP':'')+(d.item?' · '+IT[d.item].ic+IT[d.item].n:'');}
 function qProg(q){const d=qDef(q.id),a=qAbs(d);return Math.min(d.n,a!==null?a:q.p);}
 function qCheck(){let any=false;
   for(let i=P.quests.length-1;i>=0;i--){const q=P.quests[i],d=qDef(q.id);if(qProg(q)>=d.n){
@@ -1292,7 +1353,7 @@ function refreshQBox(){
   for(const q of P.quests){const d=qDef(q.id);h+='<div class="q"><span>'+qShort(d)+'</span><span>'+qProg(q)+'/'+d.n+'</span></div>';}
   const el=$('qbox');if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}
 }
-function refreshAll(){$('gold').textContent='🪙 '+P.gold;refreshQBox();if(modal==='bag')renderBag();if(modal==='shop')renderShop();
+function refreshAll(){$('gold').textContent='💰 '+P.gold;refreshQBox();if(modal==='bag')renderBag();if(modal==='shop')renderShop();
   const tp=$('tP');if(tp)tp.textContent='🧪'+((P.bag.apple||0)+(P.bag.potS||0)+(P.bag.potL||0)||'');}
 // --- 상인 NPC ---
 const SHOP=findDry(8,-6,6);
@@ -1315,7 +1376,7 @@ function openModal(name){if(!started||P.dead)return;if(paused&&!modal)return;mod
   if(name==='bag')renderBag();else renderShop();}
 function closeModal(){if(!modal)return;modal=null;paused=false;$('bagM').classList.remove('show');$('shopM').classList.remove('show');canvas.focus();}
 function statLines(){const dm=Math.round((dmgMul()-1)*100);
-  return `<div class="sub">🪙 ${P.gold} · 🟣 젤리 ${P.jelly} · ❤️ ${Math.ceil(P.hp)}/${P.maxHp} · ⚔️ 공격력 +${dm}% · 👟 이속 +${P.upg.boots*6}%</div>`;}
+  return `<div class="sub">💰 ${P.gold} · 🟣 젤리 ${P.jelly} · ❤️ ${Math.ceil(P.hp)}/${P.maxHp} · ⚔️ 공격력 +${dm}% · 👟 이속 +${P.upg.boots*6}%</div>`;}
 function renderBag(){
   $('bTab1').classList.toggle('on',bagTab===1);$('bTab2').classList.toggle('on',bagTab===2);let h='';
   if(bagTab===1){h+=statLines();
@@ -1326,20 +1387,20 @@ function renderBag(){
   }else{h+=`<div class="sub">진행 중인 의뢰 (완료하면 자동으로 보상을 받아요) · 지금까지 ${P.qDone}개 완료</div>`;
     for(const q of P.quests){const d=qDef(q.id),pr=qProg(q);h+=`<div class="irow"><div class="tx"><b>${qText(d)}</b><small>보상: ${qRewardText(d)}</small><div class="pbar"><i style="width:${pr/d.n*100}%"></i></div></div><div><b>${pr}/${d.n}</b></div></div>`;}}
   $('bagBody').innerHTML=h;}
-function buy(k){const price=IT[k].price||IT[k].sell*2;if(P.gold<price){toast('🪙 골드가 부족해요',1.6);return;}P.gold-=price;P.bag[k]=(P.bag[k]||0)+1;sfx('pick');toast('구매: '+IT[k].ic+IT[k].n,1.5);refreshAll();}
-function buyUpg(k){const u=UPG[k],l=P.upg[k];if(l>=u.max)return;const pr=u.price(l);if(P.gold<pr){toast('🪙 골드가 부족해요',1.6);return;}
+function buy(k){const price=IT[k].price||IT[k].sell*2;if(P.gold<price){toast('💰 골드가 부족해요',1.6);return;}P.gold-=price;P.bag[k]=(P.bag[k]||0)+1;sfx('pick');toast('구매: '+IT[k].ic+IT[k].n,1.5);refreshAll();}
+function buyUpg(k){const u=UPG[k],l=P.upg[k];if(l>=u.max)return;const pr=u.price(l);if(P.gold<pr){toast('💰 골드가 부족해요',1.6);return;}
   P.gold-=pr;P.upg[k]++;if(k==='shell'){P.maxHp+=2;P.hp+=2;}sfx('essence');toast(u.ic+' '+u.n+' Lv.'+P.upg[k]+' 강화!',2.5);refreshAll();autosave();}
 function sell(k,n){const have=k==='jelly'?P.jelly:(P.bag[k]||0);n=Math.min(n,have);if(n<=0)return;const unit=k==='jelly'?2:IT[k].sell;
-  if(k==='jelly')P.jelly-=n;else P.bag[k]-=n;P.gold+=n*unit;sfx('pick');toast('판매: +'+n*unit+' 🪙',1.5);refreshAll();}
+  if(k==='jelly')P.jelly-=n;else P.bag[k]-=n;P.gold+=n*unit;sfx('pick');toast('판매: +'+n*unit+' 💰',1.5);refreshAll();}
 function renderShop(){
   $('sTab1').classList.toggle('on',shopTab===1);$('sTab2').classList.toggle('on',shopTab===2);let h=statLines();
   if(shopTab===1){
-    for(const k of ITEM_ORDER){const price=IT[k].price||IT[k].sell*3;h+=`<div class="irow"><div class="ic">${IT[k].ic}</div><div class="tx"><b>${IT[k].n}</b> <span style="opacity:.7">(보유 ${P.bag[k]||0})</span><small>${IT[k].d}</small></div><button class="btn" data-buy="${k}" ${P.gold>=price?'':'disabled'}>🪙${price}</button></div>`;}
+    for(const k of ITEM_ORDER){const price=IT[k].price||IT[k].sell*3;h+=`<div class="irow"><div class="ic">${IT[k].ic}</div><div class="tx"><b>${IT[k].n}</b> <span style="opacity:.7">(보유 ${P.bag[k]||0})</span><small>${IT[k].d}</small></div><button class="btn" data-buy="${k}" ${P.gold>=price?'':'disabled'}>💰${price}</button></div>`;}
     h+='<div class="sub" style="margin-top:8px">🛠 장비 강화 (영구 효과)</div>';
-    for(const k in UPG){const u=UPG[k],l=P.upg[k],mx=l>=u.max,pr=mx?0:u.price(l);h+=`<div class="irow"><div class="ic">${u.ic}</div><div class="tx"><b>${u.n}</b> Lv.${l}/${u.max}<small>${u.d}</small></div><button class="btn blue" data-upg="${k}" ${mx||P.gold<pr?'disabled':''}>${mx?'MAX':'🪙'+pr}</button></div>`;}
+    for(const k in UPG){const u=UPG[k],l=P.upg[k],mx=l>=u.max,pr=mx?0:u.price(l);h+=`<div class="irow"><div class="ic">${u.ic}</div><div class="tx"><b>${u.n}</b> Lv.${l}/${u.max}<small>${u.d}</small></div><button class="btn blue" data-upg="${k}" ${mx||P.gold<pr?'disabled':''}>${mx?'MAX':'💰'+pr}</button></div>`;}
   }else{
-    h+=`<div class="irow"><div class="ic">🟣</div><div class="tx"><b>젤리</b> ×${P.jelly}<small>개당 2🪙</small></div><button class="btn gray" data-sell="jelly:all" ${P.jelly?'':'disabled'}>전부 판매 (+${P.jelly*2}🪙)</button></div>`;
-    for(const k of ITEM_ORDER){const n=P.bag[k]||0;h+=`<div class="irow${n?'':' dim'}"><div class="ic">${IT[k].ic}</div><div class="tx"><b>${IT[k].n}</b> ×${n}<small>개당 ${IT[k].sell}🪙</small></div><button class="btn gray" data-sell="${k}:1" ${n?'':'disabled'}>1개 판매</button></div>`;}
+    h+=`<div class="irow"><div class="ic">🟣</div><div class="tx"><b>젤리</b> ×${P.jelly}<small>개당 2💰</small></div><button class="btn gray" data-sell="jelly:all" ${P.jelly?'':'disabled'}>전부 판매 (+${P.jelly*2}💰)</button></div>`;
+    for(const k of ITEM_ORDER){const n=P.bag[k]||0;h+=`<div class="irow${n?'':' dim'}"><div class="ic">${IT[k].ic}</div><div class="tx"><b>${IT[k].n}</b> ×${n}<small>개당 ${IT[k].sell}💰</small></div><button class="btn gray" data-sell="${k}:1" ${n?'':'disabled'}>1개 판매</button></div>`;}
   }
   $('shopBody').innerHTML=h;}
 $('bagBody').addEventListener('click',e=>{const b=e.target.closest('[data-use]');if(b)useItem(b.dataset.use);});
