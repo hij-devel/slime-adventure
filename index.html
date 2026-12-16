@@ -32,6 +32,11 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:non
 body.touch #env{right:9px;top:74px;font-size:10px;padding:1px 6px;border:0;border-radius:8px;background:rgba(30,20,50,.55);box-shadow:none}body.touch #env small{display:none}
 #mapWrap{position:relative;width:min(calc(86vw - 40px),56vh,480px);aspect-ratio:1;margin:0 auto 6px;border-radius:12px;overflow:hidden;box-shadow:0 0 0 3px #ffe7b4,0 6px 18px #0008;background:#1b3a55}
 #mapWrap canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#mapMk{cursor:default}
+#mapAsk{display:none;position:absolute;left:7%;right:7%;top:50%;transform:translateY(-50%);background:rgba(22,34,46,.96);border:2px solid #ffe7b4;border-radius:12px;padding:12px;text-align:center;font-size:14px;line-height:1.5;z-index:5}
+#mapAsk.show{display:block}#mapAsk .row{display:flex;gap:8px;justify-content:center;margin-top:8px}
+#mapVil{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-height:74px;overflow:auto;margin-bottom:4px}#mapVil .btn{font-size:12px;padding:3px 9px}
+@media (max-height:520px){#mapVil{display:none}}
 #mapLeg{font-size:13px;text-align:center;line-height:1.6;margin:2px 0 6px}
 #mapZ{display:flex;gap:8px;justify-content:center;align-items:center;margin-bottom:6px}
 #mapZ .btn{white-space:nowrap;padding-left:10px;padding-right:10px}#mapSc{font-size:12px;text-align:center;flex:1}
@@ -325,9 +330,11 @@ body.touch #talkBtn{bottom:auto;top:56%;font-size:15px}
   <div id="talkBody"></div><button class="btn sm gray" id="talkClose" type="button">닫기 (Esc)</button></div></div>
 <div id="mapM" class="ov mod"><div class="card panel">
   <div class="mhead"><h1>🗺 지도</h1><button class="xbtn" id="mapX" type="button">✕</button></div>
-  <div id="mapWrap"><canvas id="mapBase" width="240" height="240"></canvas><canvas id="mapMk" width="480" height="480"></canvas></div>
+  <div id="mapWrap"><canvas id="mapBase" width="240" height="240"></canvas><canvas id="mapMk" width="480" height="480"></canvas>
+    <div id="mapAsk"><div id="mapAskTx"></div><div class="row"><button class="btn sm blue" id="mapAskGo" type="button">🌀 이동</button><button class="btn sm gray" id="mapAskNo" type="button">취소</button></div></div></div>
   <div id="mapZ"><button class="btn sm gray" id="mapZm" type="button">－ 넓게</button><span id="mapSc"></span><button class="btn sm gray" id="mapZp" type="button">＋ 자세히</button></div>
-  <div id="mapLeg">🏘️ 마을 · 💧물 · 🌱씨앗 · 🔥불꽃 · 🌈무지개 정수 · 어두운 곳은 아직 가보지 않은 곳<br>M / Esc 로 닫기 · +/− · 휠 · 두 손가락으로 확대/축소</div></div></div>
+  <div id="mapVil"></div>
+  <div id="mapLeg">🏘️ 마을 · 💧물 · 🌱씨앗 · 🔥불꽃 · 🌈무지개 정수 · 어두운 곳은 아직 가보지 않은 곳<br>🏘️ 다녀온 마을을 누르면 워프(비용 💰) · M / Esc 로 닫기 · +/− · 휠 · 두 손가락으로 확대/축소</div></div></div>
 <div id="warpM" class="ov mod"><div class="card panel">
   <div class="mhead"><h1>🌀 워프게이트</h1><button class="xbtn" id="warpX" type="button">✕</button></div>
   <div id="warpBody"></div><button class="btn sm gray" id="warpClose" type="button">닫기 (Esc)</button></div></div>
@@ -2567,7 +2574,12 @@ function updateCamera(dt){
 }
 $('tr').addEventListener('click',()=>openModal('map'));
 $('sleepB').addEventListener('click',()=>startSleep());
-$('mapX').addEventListener('click',closeModal);$('mapZp').addEventListener('click',()=>mapZoom(1));$('mapZm').addEventListener('click',()=>mapZoom(-1));
+$('mapX').addEventListener('click',closeModal);
+$('mapMk').addEventListener('click',e=>{const cv=$('mapMk'),r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*cv.width/r.width,y=(e.clientY-r.top)*cv.height/r.height;let best=null,bd=34;
+  for(const p of mapPins){const d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;best=p;}}if(best)askWarp(best.key);});
+$('mapMk').addEventListener('mousemove',e=>{const cv=$('mapMk'),r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*cv.width/r.width,y=(e.clientY-r.top)*cv.height/r.height;cv.style.cursor=mapPins.some(p=>Math.hypot(p.x-x,p.y-y)<34)?'pointer':'default';});
+$('mapVil').addEventListener('click',e=>{const b=e.target.closest('[data-wv]');if(b)askWarp(b.dataset.wv);});
+$('mapAskGo').addEventListener('click',confirmWarp);$('mapAskNo').addEventListener('click',()=>{$('mapAsk').classList.remove('show');mapAskKey=null;});$('mapZp').addEventListener('click',()=>mapZoom(1));$('mapZm').addEventListener('click',()=>mapZoom(-1));
 $('mapM').addEventListener('wheel',e=>{if(modal==='map'){e.preventDefault();mapZoom(e.deltaY<0?1:-1);}},{passive:false});
 {let pd=0;const mw=$('mapWrap'),dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
 mw.addEventListener('touchstart',e=>{if(e.touches.length===2)pd=dist(e.touches);},{passive:true});
@@ -2609,7 +2621,21 @@ function mapColor(x,z){
   if(gWet(x,z)){const d=gH(x,z);return d===0?[34,92,190]:d===1?[48,120,214]:[78,150,228];}
   const t=gT(x,z);if(t===1)return[222,205,150];if(t===2)return[140,140,146];if(t===3)return[150,110,78];if(t===4)return[226,198,128];if(t===5)return[240,246,252];
   const h=clamp((gH(x,z)-4)/8,0,1);return[Math.round(88-h*30),Math.round(168-h*40),Math.round(64-h*20)];}
-function openMap(){mapCx=Math.floor(P.x);mapCz=Math.floor(P.z);drawMapBase();drawMapMarkers();}
+let mapPins=[],mapAskKey=null;
+const warpCost=s=>Math.min(500,10+Math.round(Math.hypot(s.x-P.x,s.z-P.z)/20));
+function openMap(){mapCx=Math.floor(P.x);mapCz=Math.floor(P.z);$('mapAsk').classList.remove('show');mapAskKey=null;drawMapBase();drawMapMarkers();buildMapVil();}
+function buildMapVil(){const ks=(P.vq&&P.vq.vis||[]),cur=vilClosestTo(P.x,P.z);let h='';
+  for(const k of ks){const [a,b]=k.split(',').map(Number),s=vilCell(a,b);if(!s)continue;const d=Math.round(Math.hypot(s.x-P.x,s.z-P.z));
+    h+=`<button class="btn sm gray" type="button" data-wv="${k}">🏘️ ${s.name} · ${d}m · 💰${warpCost(s)}</button>`;}
+  $('mapVil').innerHTML=h||'<small style="opacity:.75">다녀온 마을이 생기면 여기서 바로 이동할 수 있어요</small>';}
+function askWarp(key){const [a,b]=key.split(',').map(Number),s=vilCell(a,b);if(!s)return;
+  if(inVil(P.x,P.z)&&vilClosestTo(P.x,P.z).key===key){toast('이미 '+s.name+'에 있어요',1.8);return;}
+  const c=warpCost(s),d=Math.round(Math.hypot(s.x-P.x,s.z-P.z)),ok=P.gold>=c;mapAskKey=key;
+  $('mapAskTx').innerHTML=`🌀 <b>${s.name}</b>(으)로 이동할까요?<br>거리 약 ${d}m · 워프게이트 비용 <b>💰${c}</b><br><small>보유 골드 💰${P.gold}${ok?'':' — 골드가 부족해요'}</small>`;
+  $('mapAskGo').disabled=!ok;$('mapAsk').classList.add('show');}
+function confirmWarp(){const key=mapAskKey;if(!key)return;const [a,b]=key.split(',').map(Number),s=vilCell(a,b);if(!s)return;const c=warpCost(s);
+  if(P.gold<c){toast('💰 골드가 부족해요',1.8);return;}
+  P.gold-=c;$('mapAsk').classList.remove('show');mapAskKey=null;doWarp(key);toast('🌀 '+s.name+'(으)로 이동! 워프 비용 💰'+c,3.5);refreshAll();}
 function mapZoom(d){const n=clamp(mapStep+(d>0?-1:1),0,MAP_STEPS.length-1);if(n===mapStep)return;mapStep=n;drawMapBase();drawMapMarkers();}
 function drawMapBase(){
   const job=++mapJob,step=MAP_STEPS[mapStep],cv=$('mapBase'),g=cv.getContext('2d'),img=g.createImageData(MAPN,MAPN);
@@ -2627,18 +2653,19 @@ function drawMapBase(){
 function drawMapMarkers(){
   const cv=$('mapMk'),g=cv.getContext('2d'),C=cv.width,step=MAP_STEPS[mapStep],ppb=C/(MAPN*step);  // 칸당 픽셀
   const sx=x=>(x-mapCx)*ppb+C/2,sz=z=>(z-mapCz)*ppb+C/2,half=MAPN*step/2;
-  g.clearRect(0,0,C,C);g.textAlign='center';g.textBaseline='middle';
+  g.clearRect(0,0,C,C);g.textAlign='center';g.textBaseline='middle';mapPins=[];let pinPos=null;
   const pin=(wx,wz,icon,col,lab,sz2)=>{let x=sx(wx),y=sz(wz);const m=18,out=x<m||y<m||x>C-m||y>C-m;
     if(out){const cx=C/2,dx=x-cx,dy=y-cx,k=Math.min((cx-m)/Math.abs(dx||1e-6),(cx-m)/Math.abs(dy||1e-6));x=cx+dx*k;y=cx+dy*k;
       g.save();g.translate(x,y);g.rotate(Math.atan2(dy,dx));g.fillStyle=col;g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(22,0);g.lineTo(8,-9);g.lineTo(8,9);g.closePath();g.fill();g.stroke();g.restore();
       x-=Math.cos(Math.atan2(dy,dx))*8;y-=Math.sin(Math.atan2(dy,dx))*8;}
     g.beginPath();g.arc(x,y,(sz2||13),0,6.283);g.fillStyle=col;g.fill();g.lineWidth=2.5;g.strokeStyle='#fff';g.stroke();
     g.font=((sz2||13)+1)+'px sans-serif';g.fillStyle='#fff';g.fillText(icon,x,y+1);
+    pinPos=[x,y,out];
     if(lab){g.font='bold 14px sans-serif';g.lineWidth=4;g.strokeStyle='#000';g.strokeText(lab,x,y-(sz2||13)-8);g.fillStyle='#ffe27a';g.fillText(lab,x,y-(sz2||13)-8);}};
   // 마을
   const gx0=Math.floor((mapCx-half)/VGRID)-1,gx1=Math.floor((mapCx+half)/VGRID)+1,gz0=Math.floor((mapCz-half)/VGRID)-1,gz1=Math.floor((mapCz+half)/VGRID)+1;
   for(let gx=gx0;gx<=gx1;gx++)for(let gz=gz0;gz<=gz1;gz++){const V=vilCell(gx,gz);if(!V)continue;const vis=P.vq&&P.vq.vis&&P.vq.vis.includes(V.key);
-    if(Math.abs(V.x-mapCx)>half||Math.abs(V.z-mapCz)>half)continue;if(vis)pin(V.x,V.z,'🏘️','#c8892e',V.name,12);else pin(V.x,V.z,mapStep<=3?'🏘️':'','#7a6a58','',mapStep<=3?9:4);}
+    if(Math.abs(V.x-mapCx)>half||Math.abs(V.z-mapCz)>half)continue;if(vis){pin(V.x,V.z,'🏘️','#c8892e',V.name,12);if(pinPos&&!pinPos[2])mapPins.push({x:pinPos[0],y:pinPos[1],key:V.key});}else pin(V.x,V.z,mapStep<=3?'🏘️':'','#7a6a58','',mapStep<=3?9:4);}
   // 정수
   for(const t of ['water','forest','fire']){const nx=nextSite(t);if(nx)pin(nx.s.x+.5,nx.s.z+.5,WP_ICON[t],'#'+ESS[t].c.toString(16).padStart(6,'0'),nx.lvl+'단계',13);}
   if(P.rb)pin(P.rb.x+.5,P.rb.z+.5,'🌈','#d95ab8',P.rb.lvl+'단계',15);
@@ -2943,7 +2970,7 @@ $('contBtn').addEventListener('click',()=>{$('win').classList.remove('show');});
 requestAnimationFrame(frame);
 // 디버그/테스트용
 window.__game={projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
-  start:()=>$('startBtn').click(),ENV,W,SLP,nightStash,startSleep,updateSleep,spawnGhost,onNightChange,isNightNow,updateEnv,newWeather,openMap,rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
+  start:()=>$('startBtn').click(),ENV,W,SLP,nightStash,startSleep,updateSleep,spawnGhost,onNightChange,isNightNow,updateEnv,newWeather,openMap,askWarp,confirmWarp,warpCost,get mapPins(){return mapPins;},rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
 })();
 </script>
 </body>
