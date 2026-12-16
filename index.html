@@ -610,7 +610,7 @@ function genSpecs(cx,cz){
   const wets=[];for(let x=x0;x<x0+CS;x++)for(let z=z0;z<z0+CS;z++)if(gWet(x,z))wets.push([x,z]);
   if(wets.length){const n=Math.min(2,1+Math.floor(wets.length/60));for(let k=0;k<n;k++){const w=wets[Math.floor(R()*wets.length)];S.items.push({type:R()<.18?'gem':'jelly',x:w[0]+.5,z:w[1]+.5,y:gH(w[0],w[1])+.05});}}
   // 동물
-  const cnt=6+Math.floor(R()*3);let placed=0,packKind=null,packTy=-1;
+  const cnt=3+Math.floor(R()*2);let placed=0,packKind=null,packTy=-1;
   const pickKind=(x,z,pm,ty)=>{
     if(ty===4){if(R()<pm+.15)return R()<.55?'camel':'scorpion';return R()<.55?'scorpion':'snake';}
     if(ty===5){if(R()<pm+.2)return R()<.5?'wolf':'goat';return R()<.75?'penguin':'rabbit';}
@@ -1055,9 +1055,7 @@ function killEnemy(e){removeEnemy(e);
   if(e.mid){onMidKill(e,y);qKill(e);return;}
   const base=[4,12,80][e.sp.tier];gainXp(Math.round(base*(1+.25*(e.lv-1))));
   dropGold(e.x,e.z,y,GOLD_BASE[e.sp.tier]*(1+.2*(e.lv-1))*rand(.8,1.25),e.sp.tier===2?7:e.sp.tier===1?2:1);qKill(e);
-  if(e.sp.tier===0){drop('jelly',e.x,e.z,y,1+Math.floor(Math.random()*2));if(Math.random()<.25)drop('apple',e.x,e.z,y,1);}
-  else if(e.sp.tier===1){drop('jelly',e.x,e.z,y,3);if(Math.random()<.5)drop('apple',e.x,e.z,y,1);}
-  else{drop('jelly',e.x,e.z,y,9);drop('gem',e.x,e.z,y,3);drop('heart',e.x,e.z,y,1);drop('apple',e.x,e.z,y,2);
+  if(e.sp.tier===2){drop('gem',e.x,e.z,y,3);drop('heart',e.x,e.z,y,1);
     P.bosses++;if(e.lair)defeated.add(e.lair);refreshQuest();toast('🏅 '+e.sp.n+' 처치! ('+P.bosses+'마리째)',4);sfx('win');
     if(P.bosses>=4&&!P.won){P.won=true;setTimeout(showWin,1800);}autosave();}
 }
@@ -1652,7 +1650,7 @@ function onMidKill(e,y){
   const m=midBoss;P.midCleared=Math.max(P.midCleared,e.milestone);
   if(m){dropWall(m.wall);midBoss=null;}
   emit(e.x,e.y+e.sp.h*.5,e.z,120,0xffd23a,{spd:6,up:6,life:1.1,size:.35,grav:-3});
-  drop('jelly',e.x,e.z,y,14);drop('gem',e.x,e.z,y,5);drop('apple',e.x,e.z,y,3);if(e.milestone%10===0)drop('heart',e.x,e.z,y,1);
+  drop('gem',e.x,e.z,y,5);if(e.milestone%10===0)drop('heart',e.x,e.z,y,1);
   const xp=Math.round(150*(1+.25*(e.lv-1)));
   P.hp=P.maxHp;sfx('win');toast('🏆 중간보스 처치! 장벽이 사라졌어요 (+'+xp+' XP)',5);
   dropGold(e.x,e.z,y,150+30*(e.milestone/5),8);gainXp(xp);refreshQuest();autosave();
