@@ -96,6 +96,22 @@ body.touch .slot{width:54px;padding:3px 2px;font-size:10px}body.touch .slot .gem
 .btn.blue{background:linear-gradient(#6fb4ff,#2a62d8);border-color:#16397d;box-shadow:0 5px 0 #16397d;text-shadow:0 2px 0 #16397d}
 .btn.red{background:linear-gradient(#ff8a7a,#d8382a);border-color:#7d1d16;box-shadow:0 5px 0 #7d1d16;text-shadow:0 2px 0 #7d1d16}
 .btn.gray{background:linear-gradient(#9aa6b2,#5d6a77);border-color:#33404d;box-shadow:0 5px 0 #33404d;text-shadow:0 2px 0 #33404d}
+#acct{margin:10px 0 2px;padding:10px;border-radius:12px;background:rgba(0,0,0,.28)}
+#acct input{width:100%;margin:5px 0;padding:9px 11px;border-radius:9px;border:2px solid #fff5;background:rgba(0,0,0,.4);color:#fff;font-size:16px;font-family:inherit;-webkit-user-select:text;user-select:text;outline:none}
+#acct input:focus{border-color:#9be7ff}
+#acct input::placeholder{color:#fff9}
+.tabs{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
+.tabs button{flex:1;padding:7px;font-size:16px;font-family:inherit;color:#fff;background:rgba(255,255,255,.14);border:2px solid #fff4;border-radius:9px;cursor:pointer}
+.tabs button.on{background:rgba(94,224,107,.45);border-color:#9be7a0}
+#authMsg,#slotMsg{font-size:13px;color:#ffe98a;min-height:18px;margin:4px 0 0}
+.slotcard{display:flex;align-items:center;gap:8px;margin:7px 0;padding:8px 10px;border-radius:11px;background:rgba(0,0,0,.35);border:2px solid #fff3;text-align:left}
+.slotcard .no{font-size:22px;min-width:26px;text-align:center}
+.slotcard .inf{flex:1;font-size:13px;line-height:1.4}
+.slotcard .inf b{font-size:15px}
+.slotcard .btn{margin:0;font-size:15px;padding:6px 12px;box-shadow:0 3px 0 #145c20}
+.slotcard .btn.blue{box-shadow:0 3px 0 #16397d}
+.slotcard .btn.red{box-shadow:0 3px 0 #7d1d16;padding:6px 9px}
+.hint2{font-size:12px;opacity:.8;margin:2px 0}
 body.touch #snd,body.touch #menuBtn{bottom:auto;top:10px;left:calc(min(250px,56vw) + 18px)}
 body.touch #menuBtn{top:54px}
 </style>
@@ -136,7 +152,30 @@ body.touch #menuBtn{top:54px}
   <p style="font-size:13px;margin:4px 0">⚔️ 속성 상성: 💧물 → 🔥불 → 🌱씨앗 → 💧물 (화살표 쪽이 약해요 · 몬스터 머리 위 아이콘이 속성) · ✨ 정수는 3단계까지 강화돼요</p>
   <div class="keys"><kbd>W A S D</kbd> 이동 · <kbd>Space</kbd> 점프(물속: 위로) · <kbd>Shift</kbd> 잠수<br>
   <kbd>J</kbd> / 마우스 클릭 공격 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> 변신 · <kbd>Q</kbd><kbd>E</kbd> / 우클릭 드래그 카메라</div>
-  <button class="btn" id="startBtn">새 모험 시작!</button><br><button class="btn blue" id="contSave" style="display:none">이어하기</button>
+  <div id="acct">
+    <div id="authBox">
+      <div class="tabs"><button id="tabLogin" class="on" type="button">로그인</button><button id="tabReg" type="button">회원가입</button></div>
+      <form id="authForm" autocomplete="on">
+        <input id="fId" name="username" placeholder="아이디 (영문 소문자·숫자·_ 4~20자)" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20">
+        <input id="fNick" name="nickname" placeholder="닉네임 (2~12자)" autocomplete="nickname" maxlength="12" style="display:none">
+        <input id="fPw" name="password" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" maxlength="64">
+        <input id="fPw2" name="password2" type="password" placeholder="비밀번호 확인" autocomplete="new-password" maxlength="64" style="display:none">
+        <p id="authMsg"></p>
+        <button class="btn sm" id="authBtn" type="submit">로그인</button>
+      </form>
+      <p class="hint2">로그인하면 슬롯 3개에 모험을 저장하고 어디서든 이어할 수 있어요.</p>
+    </div>
+    <div id="slotBox" style="display:none">
+      <p style="margin:2px 0 4px;font-size:16px">👤 <b id="whoNick"></b>님, 환영해요!</p>
+      <div id="slotList"></div>
+      <p id="slotMsg"></p>
+      <button class="btn sm gray" id="logoutBtn" type="button">로그아웃</button>
+    </div>
+  </div>
+  <div id="guestBox">
+  <p class="hint2" id="guestLbl">또는 로그인 없이 이 브라우저에만 저장하는 게스트 모드</p>
+  <button class="btn" id="startBtn">게스트로 새 모험!</button><br><button class="btn blue" id="contSave" style="display:none">이어하기</button>
+  </div>
   <p style="font-size:12px;opacity:.85">🌍 맵은 걸어갈수록 끝없이 넓어져요 · 📦 나무상자는 기본 슬라임으로 계속 밀면 움직여요 · ⭐ 적을 잡으면 레벨업 · 💾 자동 저장</p>
 </div></div>
 
@@ -158,6 +197,7 @@ body.touch #menuBtn{top:54px}
   <textarea id="codeBox" placeholder="여기에 저장 코드를 붙여넣고 '코드로 불러오기'를 누르세요" spellcheck="false"></textarea>
   <p id="menuMsg"></p>
   <div class="row"><button class="btn sm" id="mResume">▶ 계속하기</button><button class="btn sm red" id="mNew">🗑 새로 시작</button></div>
+  <div class="row"><button class="btn sm gray" id="mSlots" style="display:none">🗂 슬롯 선택 화면으로</button></div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -938,7 +978,7 @@ let started=false;
 const cam={yaw:-Math.PI/2,pitch:.92,dist:11,tx:P.x,ty:P.y,tz:P.z};
 let paused=false;
 addEventListener('keydown',e=>{
-  if(e.target&&e.target.tagName==='TEXTAREA')return;
+  if(e.target&&(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT'))return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code))e.preventDefault();
   if(e.repeat)return;keys[e.code]=true;if(!started||paused&&e.code!=='Escape'&&e.code!=='KeyP')return;
   if(e.code==='Digit1')changeForm('basic');else if(e.code==='Digit2')changeForm('fire');else if(e.code==='Digit3')changeForm('water');else if(e.code==='Digit4')changeForm('forest');
@@ -1005,12 +1045,31 @@ const SAVE_KEY='slime-adventure-save-v2';
 let lastSaved=0;
 function makeSave(){return {v:2,t:Date.now(),P:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,hp:P.hp,maxHp:P.maxHp,form:P.form,unlocked:P.unlocked,jelly:P.jelly,bosses:P.bosses,kills:P.kills,level:P.level,xp:P.xp,won:P.won,midCleared:P.midCleared,essLv:P.essLv},
   deltas,defeated:[...defeated],explored:[...explored]};}
+const AUTH_KEY='slime-auth';
+let acct=null,curSlot=0,cloudInfo=null,cloudBusy=false;   // acct={token,id,nick}; curSlot 0=게스트(브라우저 저장), 1~3=계정 슬롯
+try{acct=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');}catch(e){acct=null;}
+async function api(method,path,body,raw){
+  const opt={method,headers:{}};
+  if(acct)opt.headers.Authorization='Bearer '+acct.token;
+  if(body!==undefined){opt.body=typeof body==='string'?body:JSON.stringify(body);}
+  let r;try{r=await fetch('/api'+path,opt);}catch(e){throw new Error('서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.');}
+  let j=null;try{j=await r.json();}catch(e){}
+  if(!r.ok){if(r.status===401&&acct&&path!=='/login'){setAcct(null);}throw new Error((j&&j.error)||('서버 오류 ('+r.status+')'));}
+  return j;
+}
+function setAcct(a){acct=a;try{if(a)localStorage.setItem(AUTH_KEY,JSON.stringify(a));else localStorage.removeItem(AUTH_KEY);}catch(e){}}
+async function cloudSave(manual){
+  if(cloudBusy)return;cloudBusy=true;
+  try{await api('PUT','/slots/'+curSlot,makeSave());lastSaved=Date.now();if(manual){setMenuMsg('💾 슬롯 '+curSlot+'에 저장했어요!');updateSaveInfo();}}
+  catch(e){if(manual)setMenuMsg('⚠️ '+e.message+' (아래 "저장 코드 복사"로 따로 보관할 수도 있어요)');else toast('⚠️ 자동 저장 실패: '+e.message,3);}
+  cloudBusy=false;
+}
 function writeSave(d){try{localStorage.setItem(SAVE_KEY,JSON.stringify(d));return true;}catch(e){return false;}}
 function readSave(){try{const s=localStorage.getItem(SAVE_KEY);return s?JSON.parse(s):null;}catch(e){return null;}}
 function syncLoad(r){const pcx=Math.floor(P.x/CS),pcz=Math.floor(P.z/CS);
   for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++)loadChunk(pcx+dx,pcz+dz);lastPC='';}
-function autosave(){if(!started||P.dead)return;if(writeSave(makeSave()))lastSaved=Date.now();}
-function manualSave(){const ok=writeSave(makeSave());if(ok)lastSaved=Date.now();
+function autosave(){if(!started||P.dead)return;if(curSlot){cloudSave(false);return;}if(writeSave(makeSave()))lastSaved=Date.now();}
+function manualSave(){if(curSlot){setMenuMsg('저장 중…');cloudSave(true);return;}const ok=writeSave(makeSave());if(ok)lastSaved=Date.now();
   setMenuMsg(ok?'💾 저장했어요!':'⚠️ 이 환경에서는 브라우저 저장이 막혀 있어요. 아래 "저장 코드 복사"로 보관하세요.');updateSaveInfo();}
 function applySave(s){
   if(!s||!s.P)return false;
@@ -1034,7 +1093,9 @@ function newGame(){
 const b64enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 const b64dec=s=>JSON.parse(decodeURIComponent(escape(atob(s.trim()))));
 function setMenuMsg(t){$('menuMsg').textContent=t;}
-function updateSaveInfo(){const s=readSave();
+function updateSaveInfo(){
+  if(curSlot){$('saveInfo').textContent=`👤 ${acct?acct.nick:''} · 슬롯 ${curSlot} · Lv.${P.level} · 젤리 ${P.jelly}`+(lastSaved?` · 마지막 저장 ${new Date(lastSaved).toLocaleTimeString('ko-KR')}`:'');return;}
+  const s=readSave();
   $('saveInfo').textContent=s?`저장된 게임: Lv.${s.P.level||1} · 젤리 ${s.P.jelly} · ${new Date(s.t).toLocaleString('ko-KR')}`:'저장된 게임이 없어요.';}
 function toggleMenu(force){
   if(!started||P.dead||$('title').classList.contains('show'))return;
@@ -1044,7 +1105,9 @@ function toggleMenu(force){
 $('menuBtn').addEventListener('pointerdown',e=>{e.stopPropagation();toggleMenu();});
 $('mResume').addEventListener('click',()=>toggleMenu(false));
 $('mSave').addEventListener('click',manualSave);
-$('mLoad').addEventListener('click',()=>{const s=readSave();if(!s){setMenuMsg('불러올 저장이 없어요.');return;}applySave(s);toggleMenu(false);toast('📂 불러왔어요!');});
+$('mLoad').addEventListener('click',async()=>{
+  if(curSlot){try{const s=await api('GET','/slots/'+curSlot);applySave(s);toggleMenu(false);toast('📂 슬롯 '+curSlot+'을(를) 불러왔어요!');}catch(e){setMenuMsg('⚠️ '+e.message);}return;}
+  const s=readSave();if(!s){setMenuMsg('불러올 저장이 없어요.');return;}applySave(s);toggleMenu(false);toast('📂 불러왔어요!');});
 $('mCopy').addEventListener('click',async()=>{const code=b64enc(makeSave());$('codeBox').value=code;
   try{await navigator.clipboard.writeText(code);setMenuMsg('📋 저장 코드를 복사했어요. 메모장 등에 붙여넣어 보관하세요.');}
   catch(e){$('codeBox').select();setMenuMsg('아래 코드를 직접 선택해서 복사해 주세요.');}});
@@ -1418,11 +1481,67 @@ function frame(now){
 }
 applyFormVisual('basic');refreshQuest();refreshXp();
 syncLoad(3);P.y=groundTop(P.x,P.z,P.r)+.05;cam.tx=P.x;cam.ty=P.y;cam.tz=P.z;
-function begin(){initAudio();$('title').classList.remove('show');started=true;canvas.focus();}
+function begin(){initAudio();$('title').classList.remove('show');started=true;canvas.focus();$('mSlots').style.display=curSlot?'':'none';}
 $('startBtn').addEventListener('click',()=>{begin();toast('WASD로 이동 · Space로 점프! 반짝이는 빛기둥(정수)을 찾아 떠나요 ✨ 맵은 걸어갈수록 계속 넓어져요',5.5);});
 const _sv=readSave();
 if(_sv){const cb=$('contSave');cb.style.display='inline-block';cb.textContent='이어하기 (Lv.'+(_sv.P.level||1)+')';
   cb.addEventListener('click',()=>{applySave(_sv);begin();toast('📂 저장된 모험을 이어서 시작해요!',3.5);});}
+/* ---------- 로그인 / 회원가입 / 슬롯 선택 ---------- */
+let authMode='login';
+function setAuthMode(m){authMode=m;const reg=m==='reg';
+  $('tabLogin').classList.toggle('on',!reg);$('tabReg').classList.toggle('on',reg);
+  $('fNick').style.display=reg?'':'none';$('fPw2').style.display=reg?'':'none';
+  $('fPw').autocomplete=reg?'new-password':'current-password';
+  $('authBtn').textContent=reg?'가입하고 시작하기':'로그인';$('authMsg').textContent='';}
+$('tabLogin').addEventListener('click',()=>setAuthMode('login'));
+$('tabReg').addEventListener('click',()=>setAuthMode('reg'));
+$('authForm').addEventListener('submit',async e=>{
+  e.preventDefault();const msg=$('authMsg'),id=$('fId').value.trim().toLowerCase(),pw=$('fPw').value;
+  if(!/^[a-z0-9_]{4,20}$/.test(id)){msg.textContent='아이디는 영문 소문자/숫자/_ 4~20자예요.';return;}
+  if(pw.length<6){msg.textContent='비밀번호는 6자 이상이어야 해요.';return;}
+  let body={id,pw};
+  if(authMode==='reg'){const nick=$('fNick').value.trim();
+    if(nick.length<2||nick.length>12){msg.textContent='닉네임은 2~12자예요.';return;}
+    if(pw!==$('fPw2').value){msg.textContent='비밀번호 확인이 달라요.';return;}
+    body.nick=nick;}
+  $('authBtn').disabled=true;msg.textContent='잠시만요…';
+  try{const r=await api('POST',authMode==='reg'?'/register':'/login',body);
+    setAcct({token:r.token,id:r.id,nick:r.nick});$('fPw').value=$('fPw2').value='';msg.textContent='';
+    await showSlots();}
+  catch(err){msg.textContent=err.message;}
+  $('authBtn').disabled=false;
+});
+const fmtT=t=>new Date(t*1000).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+async function showSlots(){
+  if(!acct){$('authBox').style.display='';$('slotBox').style.display='none';$('guestBox').style.display='';return;}
+  $('authBox').style.display='none';$('slotBox').style.display='';$('guestBox').style.display='none';
+  $('whoNick').textContent=acct.nick;$('slotMsg').textContent='슬롯을 불러오는 중…';
+  let info;try{info=(await api('GET','/slots')).slots;}
+  catch(err){$('slotMsg').textContent=err.message;if(!acct)return showSlots();info=[{slot:1,empty:true},{slot:2,empty:true},{slot:3,empty:true}];}
+  if(acct&&$('slotMsg').textContent==='슬롯을 불러오는 중…')$('slotMsg').textContent='';
+  const box=$('slotList');box.innerHTML='';
+  for(const s of info){
+    const d=document.createElement('div');d.className='slotcard';
+    const inf=s.empty?`<div class="inf"><b>슬롯 ${s.slot}</b><br>비어 있음</div>`:`<div class="inf"><b>슬롯 ${s.slot} · Lv.${s.level}</b><br>젤리 ${s.jelly} · ${fmtT(s.updated)}</div>`;
+    d.innerHTML=`<div class="no">${s.slot===1?'1️⃣':s.slot===2?'2️⃣':'3️⃣'}</div>`+inf;
+    const go=document.createElement('button');go.className='btn'+(s.empty?'':' blue');go.type='button';go.textContent=s.empty?'새 모험':'이어하기';
+    go.addEventListener('click',()=>startSlot(s.slot,s.empty));d.appendChild(go);
+    if(!s.empty){const del=document.createElement('button');del.className='btn red';del.type='button';del.textContent='🗑';del.title='삭제';let arm=0;
+      del.addEventListener('click',async()=>{if(Date.now()-arm>3500){arm=Date.now();del.textContent='정말?';return;}
+        try{await api('DELETE','/slots/'+s.slot);showSlots();}catch(err){$('slotMsg').textContent=err.message;}});d.appendChild(del);}
+    box.appendChild(d);
+  }
+}
+async function startSlot(n,empty){
+  $('slotMsg').textContent='불러오는 중…';
+  try{
+    if(empty){newGame();curSlot=n;lastSaved=0;begin();toast('슬롯 '+n+'에서 새 모험을 시작해요! WASD 이동 · Space 점프 ✨',5);cloudSave(false);}
+    else{const s=await api('GET','/slots/'+n);applySave(s);curSlot=n;lastSaved=s.t||0;begin();toast('📂 슬롯 '+n+' 모험을 이어서 시작해요!',3.5);}
+  }catch(err){$('slotMsg').textContent=err.message;}
+}
+$('logoutBtn').addEventListener('click',async()=>{try{await api('POST','/logout',{});}catch(e){}setAcct(null);showSlots();});
+$('mSlots').addEventListener('click',async()=>{if(curSlot)await cloudSave(false);location.reload();});
+if(acct){api('GET','/me').then(()=>showSlots()).catch(()=>{if(acct&&!navigator.onLine===false){/* 네트워크 문제면 토큰 유지 */}showSlots();});}
 $('reBtn').addEventListener('click',()=>{respawn();canvas.focus();});
 $('contBtn').addEventListener('click',()=>{$('win').classList.remove('show');});
 requestAnimationFrame(frame);
