@@ -275,7 +275,7 @@ body.touch #talkBtn{bottom:auto;top:56%;font-size:15px}
     <div><div class="cube" style="background:linear-gradient(#7be07a,#2c9a3a)"></div><b>숲의 슬라임</b><br>나뭇잎 먹고 회복<br>나뭇가지 회전 공격</div>
   </div>
   <p style="font-size:13px;margin:4px 0">⚔️ 속성 상성: 💧물 → 🔥불 → 🌱씨앗 → 💧물 (화살표 쪽이 약해요 · 몬스터 머리 위 아이콘이 속성) · ✨ 정수는 5단계까지 강화돼요 · 셋 다 5단계가 되면 🌈 무지개의 정수가 나타나요</p>
-  <div class="keys"><kbd>W A S D</kbd> 이동 · <kbd>Space</kbd> 점프(물속: 위로) · <kbd>Shift</kbd> 달리기(기본 슬라임) / 잠수<br>
+  <div class="keys"><kbd>W A S D</kbd> 이동 · <kbd>Space</kbd> 점프(물속: 위로) · <kbd>Shift</kbd> 달리기(기본·무지개 슬라임) / 잠수<br>
   <kbd>J</kbd> / 마우스 클릭 공격 · <kbd>1</kbd>~<kbd>5</kbd> 변신 · <kbd>Q</kbd><kbd>E</kbd> / 우클릭 드래그 카메라</div>
   <div id="acct">
     <div id="authBox">
@@ -460,7 +460,11 @@ function region(rx,rz){
 const lairAt=(x,z)=>region(Math.floor(x/REG),Math.floor(z/REG)).lair;
 /* ===== 마을 위치 (무한 월드 전체에 일정 간격으로 하나씩) ===== */
 const VGRID=240,VIL_R=23,VIL_B=19;
-const VIL_NAMES=['달빛 마을','구름 마을','무지개 마을','솔잎 마을','꽃잎 마을','이슬 마을','노을 마을','딸기 마을','종달새 마을','반딧불 마을','조약돌 마을','민들레 마을','버섯 마을','나비 마을'];
+const VIL_PRE=['달빛','구름','무지개','솔잎','꽃잎','이슬','노을','딸기','종달새','반딧불','조약돌','민들레','버섯','나비','도토리','단풍','보리','안개','새벽','호수','은방울','살구','복숭아','토끼풀','봄바람','산들','꿀벌','클로버','샛별','별똥','물안개','아침','오로라','진달래','코스모스','해바라기','목화','자두','감나무','소나기'];
+const VIL_SUF=['마을','언덕','나루','동산','마루','뜰','골','숲','샘','고개','벌','터','울','둥지','어귀'];
+// 격자 칸 → 겹치지 않는 이름 (칸마다 서로 다른 번호 → 이름 조합이 모두 달라요)
+function vilName(gx,gz){const u=gx>=0?2*gx:-2*gx-1,v=gz>=0?2*gz:-2*gz-1,n=(u+v)*(u+v+1)/2+v,N=VIL_PRE.length*VIL_SUF.length,m=(n*257)%N,c=Math.floor(n/N);
+  return VIL_PRE[m%VIL_PRE.length]+' '+VIL_SUF[Math.floor(m/VIL_PRE.length)]+(c?' '+(c+1):'');}
 const vilCache=new Map(),vilRawSites=[[25,100],[80,185],[110,105],[320,190],[200,110],[215,195],[150,290],[330,380],[40,300],[250,390],[290,300],[95,400]].map(([d,r])=>[Math.cos(d*Math.PI/180)*r,Math.sin(d*Math.PI/180)*r]);
 let vilReady=false;
 function vilCell(gx,gz){
@@ -477,7 +481,7 @@ function vilCell(gx,gz){
       let bad=false;
       for(let a=0;a<8&&!bad;a++)for(const rr of [0,12,24])if(waterMargin(x+Math.cos(a*.785)*rr,z+Math.sin(a*.785)*rr)<.02){bad=true;break;}
       if(bad)continue;
-      s={x,z,y:clamp(Math.round(f),5,9),key,name:VIL_NAMES[Math.floor(h01(gx,gz,49)*VIL_NAMES.length)],idx:1+Math.floor(h01(gx,gz,48)*5)};
+      s={x,z,y:clamp(Math.round(f),5,9),key,name:vilName(gx,gz),idx:1+Math.floor(h01(gx,gz,48)*5)};
     }
   }
   vilCache.set(key,s);return s;
@@ -2294,7 +2298,8 @@ function updatePlayer(dt){
   const s=Math.sin(cam.yaw),c=Math.cos(cam.yaw);const wx=-s*iz+c*ix,wz=-c*iz-s*ix;
   const swimming=(P.form==='water'||P.form==='rainbow')&&isWetAt(P.x,P.z)&&P.y<WL-.1;
   let speed=5.4*(1+.008*Math.min(P.level-1,25))*(1+.06*P.upg.boots);if(swimming)speed=6.4;speed*=ENV.slow;
-  const sprint=P.form==='basic'&&len>.1&&!swimming&&(keys.ShiftLeft||keys.ShiftRight||touchDown);
+  if(P.form==='rainbow'){const lb=swimming?'▼':'🏃';if(P._tdl!==lb){P._tdl=lb;$('tD').textContent=lb;}}
+  const sprint=(P.form==='basic'||P.form==='rainbow')&&!swimming&&len>.1&&(keys.ShiftLeft||keys.ShiftRight||touchDown);
   if(sprint){speed*=1.75;if(P.onGround&&Math.random()<dt*22)emit(P.x-Math.sin(P.yaw)*.3,P.y+.1,P.z-Math.cos(P.yaw)*.3,1,0xffffff,{spd:.7,up:.7,life:.35,size:.2,grav:0});}
   P.moving=len>.1;
   if(P.moving&&!(P.atk&&(P.atk.type==='fire'||P.atk.type==='basic')))P.yaw=lerpAngle(P.yaw,Math.atan2(wx,wz),1-Math.exp(-16*dt));
