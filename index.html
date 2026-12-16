@@ -394,7 +394,8 @@ function waterMargin(X,Z){ // 음수 = 물
 }
 // --- 구역(64x64)마다 보스 소굴 / 보물방 / 모닥불 ---
 const regCache=new Map();
-const LAIR_KINDS=['boar','tiger','bear','leopard'];
+const LAIR_KINDS=['boar','tiger','direwolf','leopard'];   // 시작 지점 근처 보스(비교적 약한 종류)
+const LAIR_POOL=['leopard','tiger','direwolf','lion','boar','stag','gorilla','bear','rhino','golem'];  // 약 → 강 순서
 function region(rx,rz){
   const key=rx+','+rz;let r=regCache.get(key);if(r)return r;
   const R=i=>h01(rx,rz,i);
@@ -405,11 +406,12 @@ function region(rx,rz){
     const L={x:Math.floor(rx*REG+off(2,rx)),z:Math.floor(rz*REG+off(3,rz)),id:key,h:5};
     L.kind=forced?LAIR_KINDS[(rx===0?1:0)+(rz===0?2:0)]:LAIR_KINDS[Math.floor(R(4)*4)];
     if(!forced){const B=biome(L.x+.5,L.z+.5);
-      if(B.d>.5)L.kind=R(9)<.45?'snakeking':'scorpking';else if(B.s>.5)L.kind=R(9)<.35?'golem':'yeti';
+      const dL=Math.hypot(L.x,L.z);
+      if(B.d>.5)L.kind=R(9)<.45?'snakeking':'scorpking';else if(B.s>.5)L.kind=(dL>140&&R(9)<.4)?'golem':'yeti';
       else{let wet=false;for(let a=0;a<8&&!wet;a++)if(waterMargin(L.x+Math.cos(a*.785)*11,L.z+Math.sin(a*.785)*11)<-.01)wet=true;
-        if(Math.hypot(L.x,L.z)>150&&R(6)<.16)L.kind='dragon';
-        else if(wet&&R(7)<.4)L.kind=R(10)<.5?'toadking':'croc';
-        else L.kind=['boar','tiger','bear','leopard','gorilla','rhino','direwolf','lion','stag','golem'][Math.floor(R(8)*10)];}}
+        if(dL>220&&R(6)<.2)L.kind='dragon';
+        else if(wet&&R(7)<.4)L.kind=(dL>120&&R(10)<.5)?'toadking':'croc';
+        else{const c=clamp(dL/260,0,1)*9;L.kind=LAIR_POOL[clamp(Math.round(c+(R(8)-.5)*4),0,9)];}}}
     L.h=clamp(Math.round(baseF(L.x+.5,L.z+.5)),5,8);r.lair=L;
   }
   if(R(10)<.6){const x=Math.floor(rx*REG+10+R(11)*44),z=Math.floor(rz*REG+10+R(12)*44);
@@ -739,7 +741,7 @@ if(L&&Math.hypot(x-L.x,z-L.z)<9)return false;if(NK&&Math.hypot(x-NK.x,z-NK.z)<5)
     if(R()<pm){const a=['deer','pig','raccoon'];if(nF(x*.09,z*.09)>.5)a.push('wolf','wolf');if(gH(x,z)>=8)a.push('goat','goat');return a[Math.floor(R()*a.length)];}
     return ['rabbit','squirrel','frog','fox','snail'][Math.floor(R()*5)];};
   for(let k=0;k<cnt*2&&placed<cnt;k++){const [x,z]=rcell();if(!ok(x,z)||Math.hypot(x,z)<12)continue;
-    const d=Math.hypot(x,z),pm=clamp((d-20)/90,0,.7),ty=gT(x,z);let kind;
+    const d=Math.hypot(x,z),pm=clamp((d-40)/130,0,.85),ty=gT(x,z);let kind;
     if(packKind&&packTy===ty&&R()<.5)kind=packKind;   // 무리 짓기
     else kind=pickKind(x,z,pm,ty);
     if(kind==='frog'){let w=false;for(let dx=-4;dx<=4&&!w;dx++)for(let dz=-4;dz<=4;dz++)if(gWet(x+dx,z+dz)){w=true;break;}if(!w)kind=R()<.5?'rabbit':'squirrel';}
@@ -1258,7 +1260,7 @@ function nextSite(t){const l=(P.essLv[t]||0)+1;if(l>3)return null;return {s:l===
 function spawnEnemy(kind,x,z,home,spo){
   const sp=spo||SP[kind],b=sp.build(),g=b.g;
   const s=(sp.sc||1)*(sp.tier===0?.9:1);g.scale.setScalar(s);const outs=addOutlines(g,.1);scene.add(g);
-  const dist=Math.hypot(x,z),boss=sp.tier===2,lv=1+Math.floor(dist/48)+(boss?1:0),hpM=1+.25*(lv-1),dmgM=1+.15*(lv-1);
+  const dist=Math.hypot(x,z),boss=sp.tier===2,lv=1+Math.floor(dist/36)+(dist>=40&&!boss&&h01(Math.floor(x),Math.floor(z),7)<.3?1:0),hpM=1+.3*(lv-1),dmgM=1+.16*(lv-1);
   const e={kind,sp,lv,dmg:Math.round(sp.dmg*dmgM*2)/2,x,z,y:groundTop(x,z,sp.r),vy:0,kx:0,kz:0,yaw:rand(0,6.28),hp:Math.round(sp.hp*hpM),maxHp:Math.round(sp.hp*hpM),r:sp.r,g,mats:Object.values(b.mats),legs:b.legs,outs,olv:true,blob:makeBlob(),
     state:'idle',stT:0,wt:rand(0,2),wdx:0,wdz:0,cd:rand(0,1),hurtT:0,spinT:0,burn:0,hx:x,hz:z,wander:sp.tier===2?3:9,leash:sp.tier===2?24:20,onGround:false,t:rand(0,9),anim:0,
     dead:false,showHp:0,bar:null,hitDone:false,lockYaw:0,lockX:0,lockZ:0,leapS:0,lastSpd:0,ring:null,warned:false};
