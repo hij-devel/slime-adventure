@@ -284,11 +284,26 @@ body.touch #talkBtn{bottom:auto;top:56%;font-size:15px}
 .npcHead{display:flex;gap:10px;align-items:center;margin:4px 0 8px}
 .npcFace{font-size:34px;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c,#fff);border:3px solid #ffe7b4;flex:none}
 .bubble{flex:1;background:rgba(255,255,255,.93);color:#3a2858;border-radius:14px;padding:8px 12px;font-size:14px;line-height:1.4;text-align:left}
+/* ===== 동화풍 마감 (둥근 글자 외곽선 · 광택 · 비네트) ===== */
+#hud,.panel,.btn,.slot,.qslot,.tabs button,.mod h1,#toast,.eic,.wp,.ft,.btag,#bossbar{text-shadow:0 1.5px 0 rgba(48,24,72,.75),1.2px 0 0 rgba(48,24,72,.45),-1.2px 0 0 rgba(48,24,72,.45),0 -1px 0 rgba(48,24,72,.35)}
+.panel{background:linear-gradient(rgba(124,92,160,.7),rgba(76,50,112,.74)),radial-gradient(circle at 20% 0,rgba(255,255,255,.2),transparent 60%);border-radius:20px;box-shadow:0 5px 0 rgba(56,30,84,.5),0 8px 18px rgba(40,16,70,.28),inset 0 0 0 2px rgba(255,255,255,.18),inset 0 8px 14px rgba(255,255,255,.1)}
+.btn{position:relative;border-radius:18px;overflow:hidden;transition:transform .08s,filter .12s}
+.btn::after{content:'';position:absolute;left:8%;right:8%;top:3px;height:42%;border-radius:12px;background:linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,0));pointer-events:none}
+.btn:hover:not(:disabled){filter:brightness(1.08)}.btn:active:not(:disabled){transform:translateY(3px)}
+.slot,.qslot{border-radius:20px;box-shadow:0 4px 0 rgba(56,30,84,.5),inset 0 6px 10px rgba(255,255,255,.12)}
+.slot .gem{box-shadow:inset 0 -3px 5px rgba(0,0,0,.25),inset 0 3px 4px rgba(255,255,255,.45),0 0 8px rgba(255,255,255,.25)}
+#hpbar,#xpbar,#bossbar .bar{border-radius:12px;box-shadow:inset 0 2px 4px rgba(0,0,0,.35)}
+#hpfill,#xpfill,#bossfill{border-radius:10px;box-shadow:inset 0 3px 0 rgba(255,255,255,.4),inset 0 -3px 0 rgba(0,0,0,.12)}
+.irow,.qcard,#questSum span{border-radius:16px}
+#toast{border-radius:22px;box-shadow:0 5px 0 rgba(56,30,84,.5),0 0 18px rgba(255,231,180,.25)}
+.eic{border-radius:11px;box-shadow:0 2px 0 rgba(40,16,70,.35)}
+.xbtn{background:linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,.1));box-shadow:0 3px 0 rgba(40,16,70,.4)}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 45%,rgba(255,240,255,0) 52%,rgba(150,96,190,.2) 100%),linear-gradient(rgba(255,226,214,.1),rgba(255,226,214,0) 30%)}
 </style>
 </head>
 <body>
 <canvas id="c" tabindex="0"></canvas>
-<div id="hud">
+<div id="vig"></div><div id="hud">
   <div id="lcol"><div id="tl" class="panel">
     <div id="hpwrap"><span>❤️</span><div id="hpbar"><div id="hpfill"></div></div><span id="hptxt">12/12</span></div>
     <div id="xprow"><b id="lv">Lv.1</b><div id="xpbar"><i id="xpfill"></i></div><span id="xptxt"></span></div>
@@ -315,7 +330,7 @@ body.touch #talkBtn{bottom:auto;top:56%;font-size:15px}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.34</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.35</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -414,7 +429,8 @@ const rand = (a,b)=>a+Math.random()*(b-a);
 const TOON_GRAD=(()=>{const d=new Uint8Array([150,128,196, 196,176,226, 240,228,246, 255,252,248]);
   const t=new THREE.DataTexture(d,4,1,THREE.RGBFormat);t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;})();
 // 기존 모든 Lambert 재질을 툰 재질로 바꿔치기
-THREE.MeshLambertMaterial=function(prm){const q=Object.assign({},prm||{});q.gradientMap=TOON_GRAD;return new THREE.MeshToonMaterial(q);};
+const TOON_RIM=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>','float rimK=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),2.6);gl_FragColor.rgb+=vec3(1.,.86,.98)*rimK*.2;gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(dot(gl_FragColor.rgb,vec3(.3,.59,.11))),-.08);\n#include <fog_fragment>');};
+THREE.MeshLambertMaterial=function(prm){const q=Object.assign({},prm||{});q.gradientMap=TOON_GRAD;const m=new THREE.MeshToonMaterial(q);m.onBeforeCompile=TOON_RIM;return m;};
 // 모서리가 둥근 상자 (부드러운 법선 → 장난감 같은 느낌)
 function roundBox(w,h,d,r,seg){
   const mn=Math.min(w,h,d);r=Math.min(r,mn*.49);seg=seg||4;
@@ -647,10 +663,10 @@ function makeAtlas(){
   tile(T.CACTUS,(x,y)=>(x%5===2)?col([64,150,88],8):((x+y*2)%7===0)?col([226,246,190],8):col([100,196,114],14),[56,128,80]);
   tile(T.CRATE,(x,y)=>{const e=x<2||y<2||x>13||y>13,d=Math.abs(x-y)<2||Math.abs(x+y-15)<2;return e?col([140,92,54],8):d?col([196,142,86],8):col([236,184,118],12);},[94,58,40]);
   tile(T.WHITE,()=>'rgb(255,255,255)');
-  const tex=new THREE.CanvasTexture(cv);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;return tex;
+  const tex=new THREE.CanvasTexture(cv);tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;return tex;
 }
 const atlas=makeAtlas();
-function tileUV(t){const c=t%4,r=Math.floor(t/4),e=.4/64;return [c/4+e,1-(r+1)/4+e,(c+1)/4-e,1-r/4-e];}
+function tileUV(t){const c=t%4,r=Math.floor(t/4),e=.5/64;return [c/4+e,1-(r+1)/4+e,(c+1)/4-e,1-r/4-e];}
 function tiledBox(w,h,d,tile){const g=new THREE.BoxGeometry(w,h,d);const [u0,v0,u1,v1]=tileUV(tile),uv=g.attributes.uv;
   for(let i=0;i<uv.count;i++)uv.setXY(i,u0+uv.getX(i)*(u1-u0),v0+uv.getY(i)*(v1-v0));return g;}
 function tiledRound(w,h,d,tile,r){const g=roundBox(w,h,d,r,4);const [u0,v0,u1,v1]=tileUV(tile),uv=g.attributes.uv;
@@ -666,10 +682,14 @@ const nightStash=[];
 const isNightNow=()=>{const hh=ENV.tod*24;return hh>=19.5||hh<5.5;};
 ENV.night=false;
 const SNOWU={uSnow:{value:0}};
-const terrainMat=new THREE.MeshBasicMaterial({map:atlas,vertexColors:true});
+const terrainMat=new THREE.MeshBasicMaterial({map:atlas,vertexColors:true});terrainMat.extensions={derivatives:true};
 terrainMat.onBeforeCompile=sh=>{sh.uniforms.uSnow=SNOWU.uSnow;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=position;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;uniform float uSnow;').replace('#include <color_fragment>',`#include <color_fragment>
+  {vec3 fn=normalize(cross(dFdx(vWP),dFdy(vWP)));vec2 fl=abs(fn.y)>.5?fract(vWP.xz):abs(fn.x)>.5?vec2(fract(vWP.z),fract(vWP.y+.001)):vec2(fract(vWP.x),fract(vWP.y+.001));
+   float ed=min(min(fl.x,1.-fl.x),min(fl.y,1.-fl.y));float cu=smoothstep(0.,.26,ed);
+   float hi=abs(fn.y)>.5?1.:0.;float pl=hi>.5?vWP.y:abs(fn.x)>.5?vWP.x:vWP.z;float onG=1.-smoothstep(.005,.02,abs(pl-floor(pl+.5)));
+   diffuseColor.rgb*=mix(1.,mix(hi>.5?.9:.8,1.,cu),onG);diffuseColor.rgb+=vec3(1.,.95,.85)*(1.-smoothstep(.0,.07,abs(ed-.09)))*.045*hi*onG;}
   if(uSnow>.001&&vColor.r>.9){
     float sand=step(.8,diffuseColor.r)*step(.2,diffuseColor.r-diffuseColor.b);
     vec2 tl=floor(vWP.xz);float hh=fract(sin(dot(tl,vec2(12.9898,78.233)))*43758.5453);
@@ -769,9 +789,9 @@ class Inst{
   tint(i,c){if(i<0)return;this.m.setColorAt(i,c);this.flag(true);}
 }
 const lambertAtlas=(extra)=>new THREE.MeshLambertMaterial(Object.assign({map:atlas},extra||{}));
-const leafPool=new Inst(tiledSphere(.74,7,5,T.LEAF),lambertAtlas(),40000);
-const trunkPool=new Inst(tiledRound(.86,1.12,.86,T.LOG,.12),lambertAtlas(),6000);
-const cactusPool=new Inst(tiledRound(.8,1.12,.8,T.CACTUS,.2),lambertAtlas(),3000);
+const leafPool=new Inst(tiledSphere(.76,11,8,T.LEAF),lambertAtlas(),40000);
+const trunkPool=new Inst(tiledRound(.86,1.12,.86,T.LOG,.24),lambertAtlas(),6000);
+const cactusPool=new Inst(tiledRound(.8,1.12,.8,T.CACTUS,.3),lambertAtlas(),3000);
 const PINES=[[.45,.75,.55],[.38,.66,.5],[.5,.8,.6]];
 const crateGeo=tiledRound(.96,.96,.96,T.CRATE,.1);
 const cratePool=new Inst(crateGeo,lambertAtlas(),4000);
@@ -3082,6 +3102,14 @@ const LEAFC=[[.45,.8,.3],[.95,.8,.3],[.9,.5,.25],[.6,.9,.4]];
 const leafObj=mkPoints(120,(i)=>({p:[rand(0,44),rand(0,8),rand(0,44)],s:rand(.16,.28),c:LEAFC[i%4]}),
  'attribute float sz;attribute vec3 pc;uniform vec3 uCam;uniform float uTime,uScale;varying float vA;varying vec3 vC;void main(){vec3 p=position;float S=44.;float sp=14.+fract(p.y*5.7)*10.;float x=mod(p.x+uTime*sp-uCam.x+S*.5,S)-S*.5+uCam.x;float z=mod(p.z+sin(uTime*1.3+p.x)*1.5-uCam.z+S*.5,S)-S*.5+uCam.z;float y=uCam.y+p.y*.5-.3+sin(uTime*3.+p.z)*.6;vC=pc;vec4 mv=viewMatrix*vec4(x,y,z,1.);vA=1.-smoothstep(12.,24.,-mv.z);gl_PointSize=sz*uScale/max(.5,-mv.z);gl_Position=projectionMatrix*mv;}',
  'uniform float uA;varying float vA;varying vec3 vC;void main(){gl_FragColor=vec4(vC,uA*vA);}');
+const spU={uCam:wxU.uCam,uTime:wxU.uTime,uScale:wxU.uScale,uK:{value:.5}};
+const sparkObj=(()=>{const n=150,pos=new Float32Array(n*3),sz=new Float32Array(n),col=new Float32Array(n*3),PC=[[1,.78,.9],[1,.95,.65],[.75,.9,1],[.85,.8,1],[.8,1,.85]];
+  for(let i=0;i<n;i++){pos.set([rand(0,34),rand(0,7),rand(0,34)],i*3);sz[i]=rand(.1,.22);col.set(PC[i%5],i*3);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('sz',new THREE.BufferAttribute(sz,1));g.setAttribute('pc',new THREE.BufferAttribute(col,3));
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,uniforms:spU,
+   vertexShader:'attribute float sz;attribute vec3 pc;uniform vec3 uCam;uniform float uTime,uScale,uK;varying vec3 vC;varying float vA;void main(){vec3 p=position;float S=34.,H=7.;float x=mod(p.x+sin(uTime*.35+p.y*3.)*1.3-uCam.x+S*.5,S)-S*.5+uCam.x;float z=mod(p.z+cos(uTime*.3+p.x*2.)*1.3-uCam.z+S*.5,S)-S*.5+uCam.z;float y=uCam.y-2.+mod(p.y+uTime*(.18+fract(p.x*3.7)*.22),H);vec4 mv=viewMatrix*vec4(x,y,z,1.);float tw=.5+.5*sin(uTime*(1.4+fract(p.z*5.1)*2.2)+p.x*7.);vA=tw*uK*(1.-smoothstep(9.,16.,distance(vec3(x,y,z),uCam)));vC=pc;gl_PointSize=sz*uScale*(.55+.7*tw)/-mv.z;gl_Position=projectionMatrix*mv;}',
+   fragmentShader:'varying vec3 vC;varying float vA;void main(){vec2 q=abs(gl_PointCoord-.5);float d=length(q);float a=smoothstep(.5,0.,d);float star=smoothstep(.06,0.,min(q.x,q.y))*smoothstep(.5,.1,d);gl_FragColor=vec4(vC*(1.+star),(a*a*.9+star*.6)*vA);}'});
+  const o=new THREE.Points(g,m);o.frustumCulled=false;scene.add(o);return o;})();
 function pickWeather(prev){const r=Math.random();
   if(prev!=='clear')return r<.68?'clear':['rain','snow','wind'].filter(t=>t!==prev)[Math.floor(Math.random()*2)];
   return r<.36?'rain':r<.68?'snow':'wind';}
@@ -3207,6 +3235,7 @@ function renderEnv(now){
   const r=ENV.rainK||0,s=ENV.snowK||0,w=ENV.windK||0;
   rainObj.visible=r>.02;snowObj.visible=s>.02;windObj.visible=w>.02;leafObj.visible=w>.02;
   wxU.uWind.value=w;wxU.uA.value=Math.max(r,s,w);
+  spU.uK.value=(.4+.9*(ENV.lampK||0))*(1-Math.min(1,Math.max(r,s)*1.4));sparkObj.visible=spU.uK.value>.02&&!P.dead;
 }
 function updateEnvUI(hr,ph,desert){
   const hh=Math.floor(hr),mm=Math.floor((hr%1)*60),ti=ph==='dawn'?'🌅':ph==='day'?'☀️':ph==='dusk'?'🌇':'🌙';
