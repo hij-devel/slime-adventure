@@ -333,7 +333,7 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.36</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.37</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -628,7 +628,7 @@ SITES.guards=[{kind:'pig',...findDry(SITES.fire.x+3,SITES.fire.z+1,5)},{kind:'ra
 /* ===================== 렌더러 / 씬 ===================== */
 const canvas=$('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!LOWQ,powerPreference:'high-performance'});
-const DPR=window.devicePixelRatio||1,PR_MAX=LOWQ?Math.min(DPR,1.5):Math.min(DPR,2),PR_MIN=LOWQ?.7:.8;let curPR=LOWQ?Math.min(DPR,1.25):PR_MAX;
+const DPR=window.devicePixelRatio||1,PR_MAX=LOWQ?Math.min(DPR,1.5):Math.min(DPR,2),PR_MIN=LOWQ?.7:.8;let curPR=LOWQ?Math.min(DPR,1):PR_MAX;
 renderer.setPixelRatio(curPR);
 const scene=new THREE.Scene();
 const SKY=0xf1dff0;   // 지평선 안개색 (연한 복숭아빛 라벤더)
@@ -1610,6 +1610,7 @@ const eb=(k,f)=>ESSB[k][essLvOf(f)-1];
 function nextSite(t){const l=(P.essLv[t]||0)+1;if(l>5)return null;return {s:l===1?SITES[t]:SITES2[t][l-2],lvl:l};}
 function spawnEnemy(kind,x,z,home,spo){
   const sp=spo||SP[kind],b=sp.build(),g=b.g;
+  mergeDyn(b.legs,b.arms);mergeStatic(g,true);
   const s=(sp.sc||1)*(sp.tier===0?.9:1);g.scale.setScalar(s);const outs=addOutlines(g,.1);scene.add(g);
   const dist=Math.hypot(x,z),boss=sp.tier===2,lv=1+Math.floor(dist/30)+(dist>=40&&!boss&&h01(Math.floor(x),Math.floor(z),7)<.3?1:0),hpM=1+.3*(lv-1),dmgM=1+.16*(lv-1);
   const e={kind,sp,lv,dmg:Math.round(sp.dmg*dmgM*2)/2,x,z,y:groundTop(x,z,sp.r),vy:0,kx:0,kz:0,yaw:rand(0,6.28),hp:Math.round(sp.hp*hpM),maxHp:Math.round(sp.hp*hpM),r:sp.r,g,mats:Object.values(b.mats),legs:b.legs,arms:b.arms||null,outs,olv:true,blob:makeBlob(),
@@ -2291,7 +2292,7 @@ function buildHouse(wall,roof){const g=new THREE.Group();
 function buildWell(){const g=new THREE.Group();
   vAdd(g,new THREE.CylinderGeometry(1.25,1.35,.9,14),VM(0xc8c4dc),0,.45,0);
   vAdd(g,new THREE.TorusGeometry(1.2,.18,8,20),VM(0xdcd8ee),0,.92,0,[Math.PI/2,0,0]);
-  const w=vAdd(g,new THREE.CircleGeometry(1.05,16),new THREE.MeshBasicMaterial({color:0x7fd8ff}),0,.8,0,[-Math.PI/2,0,0]);g.userData.water=w;
+  const w=vAdd(g,new THREE.CircleGeometry(1.05,16),new THREE.MeshBasicMaterial({color:0x7fd8ff}),0,.8,0,[-Math.PI/2,0,0]);g.userData.water=w;w.userData.noMerge=1;
   for(const sx of [-1,1])vAdd(g,roundBox(.2,2.2,.2,.06,2),VM(0xa06a3a),sx*1.15,1.9,0);
   vAdd(g,new THREE.CylinderGeometry(.09,.09,2.5,8),VM(0x8a5a2a),0,2.9,0,[0,0,Math.PI/2]);
   vAdd(g,new THREE.ConeGeometry(1.9,1.0,4),VM(0xff8aa8),0,3.55,0,[0,Math.PI/4,0]);
@@ -2448,6 +2449,35 @@ function updateStartPlace(dt,now){
     if(Math.random()<dt*7){const a=Math.random()*6.283,r=.7+Math.random()*1.2;emit(STARTV.x+Math.cos(a)*r,STARTV.y+.15,STARTV.z+Math.sin(a)*r,1,Math.random()<.5?0xcfb8ff:0x8fe8ff,{spd:.15,up:1.3,life:1.1,size:.14,grav:0});}}}
 function disposeVillage(V){removeLamps('v'+V.key);scene.remove(V.group);for(const [cx,cz] of V.cols)OBm.delete(kk(cx,cz));for(const id in V.npcs)V.npcs[id].tag.remove();vils.delete(V.key);if(curV===V)curV=null;}
 function registerVillageColliders(){for(const [cx,cz,top] of STARTV.cols)OBm.set(kk(cx,cz),{tree:true,top,dead:false,solid:true,vil:true});for(const V of vils.values())for(const [cx,cz,top] of V.cols)OBm.set(kk(cx,cz),{tree:true,top,dead:false,solid:true,vil:true});}
+/* 정적 메쉬 병합: 같은 재질끼리 묶어 드로우콜을 크게 줄임 (움직이는 것은 userData.noMerge 로 제외) */
+function mergeStatic(root,byMat){
+  root.updateMatrixWorld(true);
+  const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),nm=new THREE.Matrix3(),mm=new THREE.Matrix4(),B=new Map(),rem=[];
+  const key=m=>byMat?m.uuid:m.type+'|'+(m.color?m.color.getHex():'')+'|'+(m.emissive?m.emissive.getHex()+':'+m.emissiveIntensity:'')+'|'+(m.map?m.map.uuid:'')+'|'+m.side+'|'+(m.gradientMap?1:0)+'|'+m.opacity+'|'+m.fog;
+  const walk=o=>{
+    if(o.userData&&o.userData.noMerge)return;
+    if(o.isMesh&&!o.isInstancedMesh&&o.visible){const m=o.material,g=o.geometry;
+      if(m&&!Array.isArray(m)&&!m.transparent&&!m.isShaderMaterial&&!m.vertexColors&&!m.wireframe&&g.attributes.position&&g.attributes.normal){
+        const k=key(m);let b=B.get(k);if(!b){b={mat:m,items:[]};B.set(k,b);}b.items.push(o);rem.push(o);}}
+    for(const c of o.children)walk(c);};
+  walk(root);
+  for(const b of B.values()){if(b.items.length<2)continue;let nv=0,ni=0;
+    for(const o of b.items){const g=o.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count;}
+    const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),uv=new Float32Array(nv*2),idx=new Uint32Array(ni);let vo=0,io=0;
+    for(const o of b.items){const g=o.geometry,pa=g.attributes.position,na=g.attributes.normal,ua=g.attributes.uv,n=pa.count;
+      mm.multiplyMatrices(inv,o.matrixWorld);nm.getNormalMatrix(mm);
+      for(let i=0;i<n;i++){_mv.set(pa.getX(i),pa.getY(i),pa.getZ(i)).applyMatrix4(mm);pos[(vo+i)*3]=_mv.x;pos[(vo+i)*3+1]=_mv.y;pos[(vo+i)*3+2]=_mv.z;
+        _mn.set(na.getX(i),na.getY(i),na.getZ(i)).applyMatrix3(nm).normalize();nor[(vo+i)*3]=_mn.x;nor[(vo+i)*3+1]=_mn.y;nor[(vo+i)*3+2]=_mn.z;
+        if(ua){uv[(vo+i)*2]=ua.getX(i);uv[(vo+i)*2+1]=ua.getY(i);}}
+      if(g.index){for(let i=0;i<g.index.count;i++)idx[io+i]=g.index.getX(i)+vo;io+=g.index.count;}else{for(let i=0;i<n;i++)idx[io+i]=vo+i;io+=n;}
+      vo+=n;}
+    const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.BufferAttribute(pos,3));mg.setAttribute('normal',new THREE.BufferAttribute(nor,3));mg.setAttribute('uv',new THREE.BufferAttribute(uv,2));mg.setIndex(new THREE.BufferAttribute(idx,1));
+    mg.computeBoundingSphere();const mesh=new THREE.Mesh(mg,b.mat);mesh.userData.merged=1;root.add(mesh);
+    for(const o of b.items)if(o.parent)o.parent.remove(o);}
+}
+const _mv=new THREE.Vector3(),_mn=new THREE.Vector3();
+// 움직이는 부위(머리·팔·다리)는 노드 안쪽만 병합하고, 노드 자체는 바깥 병합에서 제외
+function mergeDyn(...lists){for(const l of lists){if(!l)continue;for(const n of (Array.isArray(l)?l:[l])){if(!n)continue;mergeStatic(n,true);n.userData.noMerge=1;}}}
 function buildVillageAt(S){
   const V={key:S.key,x:S.x,z:S.z,y:S.y,name:S.name,idx:S.idx,group:new THREE.Group(),npcs:{},cols:[],smoke:[],fxT:0};
   scene.add(V.group);const G=V.group,X=V.x,Y=V.y,Z=V.z;
@@ -2470,7 +2500,7 @@ function buildVillageAt(S){
   for(const a of [-1,0,1])solid(Math.floor(X)+a,Math.floor(Z+10.8),Y+1);
   const sg=buildSign();sg.position.set(X-17.6,Y,Z+.2);sg.rotation.y=Math.PI/2+.1;G.add(sg);addOutlines(sg,.2);
   // 워프게이트
-  {const gt=buildGate(),gx=X+GATE_D[0],gz=Z+GATE_D[1],yaw=Math.atan2(-GATE_D[0],-GATE_D[1]);gt.position.set(gx,Y,gz);gt.rotation.y=yaw;G.add(gt);
+  {const gt=buildGate(),gx=X+GATE_D[0],gz=Z+GATE_D[1],yaw=Math.atan2(-GATE_D[0],-GATE_D[1]);gt.userData.noMerge=1;gt.position.set(gx,Y,gz);gt.rotation.y=yaw;G.add(gt);
     for(const s of [-1,1]){const lx=s*1.85,wx=gx+lx*Math.cos(yaw),wz=gz-lx*Math.sin(yaw);solid(Math.floor(wx),Math.floor(wz),Y+3.6);}
     addOutlines(gt,.2);
     V.gate={g:gt,x:gx,z:gz,yaw,mat:gt.userData.mat};}
@@ -2479,10 +2509,11 @@ function buildVillageAt(S){
   const r=mulberry32(4242+S.idx*131+Math.floor(S.x));for(let k=0;k<90;k++){const a=r()*6.283,rr=6.6+r()*9;const x=X+Math.cos(a)*rr,z=Z+Math.sin(a)*rr;
     if(HOUSE_POS.some(([dx,dz])=>Math.hypot(x-X-dx,z-Z-dz)<3.2)||Math.hypot(x-gx0(X),z-(Z+GATE_D[1]))<3.2)continue;if(Math.abs(x-X)<1.5&&z>Z+8)continue;
     const g=new THREE.Group();g.position.set(x,Y,z);vAdd(g,new THREE.CylinderGeometry(.025,.03,.3,5),stm,0,.15,0);vAdd(g,new THREE.SphereGeometry(.11,8,6),flm[k%6],0,.34,0);vAdd(g,new THREE.SphereGeometry(.05,6,5),ctr,0,.4,0);G.add(g);}
-  for(const id of NPC_IDS){const N=persona(id,V.key),b=buildNpc(id,personaIdx(id,V.key));b.g.position.set(X+N.dx,Y,Z+N.dz);addOutlines(b.g,.12);G.add(b.g);
+  for(const id of NPC_IDS){const N=persona(id,V.key),b=buildNpc(id,personaIdx(id,V.key));b.g.userData.noMerge=1;mergeDyn(b.head,b.arms);mergeStatic(b.g,true);b.g.position.set(X+N.dx,Y,Z+N.dz);addOutlines(b.g,.12);G.add(b.g);
     const tag=document.createElement('div');tag.className='npcTag';tag.innerHTML='<div class="mk"></div><div class="nm">'+N.ic+' '+N.n+'</div>';wui.appendChild(tag);
     V.npcs[id]={id,g:b.g,head:b.head,arms:b.arms,x:X+N.dx,z:Z+N.dz,y:Y,yaw:Math.PI,tag,mk:tag.firstChild,t:Math.random()*6};}
   for(const [cx,cz,top] of V.cols)OBm.set(kk(cx,cz),{tree:true,top,dead:false,solid:true,vil:true});
+  mergeStatic(G);
   return V;}
 const gx0=X=>X+GATE_D[0];
 let vilT=0,curV=undefined,nearT=null,talkId=null,talkV=null,vlg=0;
@@ -3267,8 +3298,8 @@ function adaptRes(now){
   if(!started||paused||document.hidden)return;
   if(now-DRS.t<1500)return;DRS.t=now;
   let n=curPR;
-  if(DRS.ema>23&&curPR>PR_MIN)n=Math.max(PR_MIN,curPR-.2);
-  else if(DRS.ema<15.5&&curPR<PR_MAX){if(++DRS.up>=3){n=Math.min(PR_MAX,curPR+.15);DRS.up=0;}}else DRS.up=0;
+  if(DRS.ema>23&&curPR>PR_MIN){n=Math.max(PR_MIN,curPR-.2);DRS.hold=now+20000;DRS.up=0;}
+  else if(DRS.ema<18.5&&curPR<PR_MAX&&now>(DRS.hold||0)){if(++DRS.up>=4){n=Math.min(PR_MAX,curPR+.1);DRS.up=0;}}else DRS.up=0;
   if(Math.abs(n-curPR)>.01){curPR=n;renderer.setPixelRatio(curPR);resize();}
 }
 function frame(now){
@@ -3281,7 +3312,9 @@ function frame(now){
   updateCamera(dt);updateUI(dt);
   skyDome.position.copy(camera.position);renderEnv(now);
   updateFairy(now/1000,dt);
-  for(const e of enemies){if(!e.outs)continue;const dd=Math.hypot(e.x-P.x,e.z-P.z);e.g.visible=dd<(LOWQ?40:54);const near=dd<(LOWQ?20:30);if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}
+  if(LOWQ){const c=[];for(const e of enemies){if(!e.outs)continue;e.dd=Math.hypot(e.x-P.x,e.z-P.z);c.push(e);}
+    c.sort((a,b)=>a.dd-b.dd);let k=0;for(const e of c){const big=e.sp.tier===2||e.mid||e.alpha;const vis=big?e.dd<48:(k<9&&e.dd<36);if(vis&&!big)k++;e.g.visible=vis;const near=vis&&e.dd<(big?24:15);if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}}
+  else for(const e of enemies){if(!e.outs)continue;const dd=Math.hypot(e.x-P.x,e.z-P.z);e.g.visible=dd<54;const near=dd<30;if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}
   renderer.render(scene,camera);
 }
 applyFormVisual('basic');refreshQuest();refreshXp();applyEnvVisual();
@@ -3351,7 +3384,7 @@ $('reBtn').addEventListener('click',()=>{respawn();canvas.focus();});
 $('contBtn').addEventListener('click',()=>{$('win').classList.remove('show');});
 requestAnimationFrame(frame);
 // 디버그/테스트용
-window.__game={persona,personaIdx,finishQuest,startRbTemp,endRbTemp,makeSave,warpCost,IT,dk,qVil,applySave,get mapCx(){return mapCx;},get mapCz(){return mapCz;},projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
+window.__game={camera,terrainMat,OL_MAT,persona,personaIdx,finishQuest,startRbTemp,endRbTemp,makeSave,warpCost,IT,dk,qVil,applySave,get mapCx(){return mapCx;},get mapCz(){return mapCz;},projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
   start:()=>$('startBtn').click(),ENV,W,SLP,nightStash,startSleep,updateSleep,spawnGhost,onNightChange,isNightNow,updateEnv,newWeather,openMap,askWarp,confirmWarp,warpCost,get mapPins(){return mapPins;},rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,lamps,updateProjs,inStartZone,SAFE_R,STARTV,START_GATE,get startG(){return startG;},arenaHold,holdArena,warpDest,spawnMidBoss,tickMidBoss,gH,topGround,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
 })();
 </script>
