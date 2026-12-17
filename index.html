@@ -335,7 +335,7 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.42</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.43</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -627,8 +627,8 @@ SITES.guards=[{kind:'pig',...findDry(SITES.fire.x+3,SITES.fire.z+1,5)},{kind:'ra
 
 /* ===================== 렌더러 / 씬 ===================== */
 const canvas=$('c');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:!LOWQ,powerPreference:'high-performance'});
-const DPR=window.devicePixelRatio||1,PR_MAX=LOWQ?Math.min(DPR,1.5):Math.min(DPR,2),PR_MIN=LOWQ?.7:.8;let curPR=LOWQ?Math.min(DPR,1):PR_MAX;
+const renderer=new THREE.WebGLRenderer({canvas,antialias:!LOWQ&&(window.devicePixelRatio||1)<1.5,powerPreference:'high-performance'});
+const DPR=window.devicePixelRatio||1,PR_MAX=LOWQ?Math.min(DPR,1.5):Math.min(DPR,1.5),PR_MIN=LOWQ?.7:.6;let curPR=LOWQ?Math.min(DPR,1):Math.min(PR_MAX,1.25);
 renderer.setPixelRatio(curPR);
 const scene=new THREE.Scene();
 const SKY=0xf1dff0;   // 지평선 안개색 (연한 복숭아빛 라벤더)
@@ -3465,6 +3465,7 @@ function adaptRes(now){
   if(DRS.prev){const d=Math.min(200,now-DRS.prev);DRS.ema+=(d-DRS.ema)*.08;}DRS.prev=now;
   if(!started||paused||document.hidden)return;
   if(now-DRS.t<1500)return;DRS.t=now;
+  if(curPR<=PR_MIN+.01&&DRS.ema>32){DRS.slow=(DRS.slow||0)+1.5;if(DRS.slow>=10&&!LOWQ&&QSET==='auto'&&!DRS.fb){DRS.fb=1;try{localStorage.setItem('slimeQ','low');}catch(_){}toast('🐢 화면이 무거워서 가벼운 그래픽으로 바꿔요 (메뉴에서 변경 가능)',3);try{autosave();}catch(_){}setTimeout(()=>location.reload(),2200);}}else DRS.slow=0;
   let n=curPR;
   if(DRS.ema>23&&curPR>PR_MIN){n=Math.max(PR_MIN,curPR-.2);DRS.hold=now+20000;DRS.up=0;}
   else if(DRS.ema<18.5&&curPR<PR_MAX&&now>(DRS.hold||0)){if(++DRS.up>=4){n=Math.min(PR_MAX,curPR+.1);DRS.up=0;}}else DRS.up=0;
