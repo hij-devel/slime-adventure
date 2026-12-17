@@ -335,7 +335,7 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.40</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.41</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -787,24 +787,26 @@ function updateFairy(t,dt){
 const ZERO=new THREE.Matrix4().makeScale(0,0,0),WHITE=new THREE.Color(1,1,1);
 class Inst{
   // 지역(32×32) 단위로 나눈 인스턴스 풀: 화면 밖/먼 구역은 통째로 그리지 않음
-  constructor(geo,mat,cap){this.geo=geo;this.mat=mat;this.cap=cap;this.B=new Map();this.slabs=[];this.bs=64;geo.computeBoundingSphere();this.gr=geo.boundingSphere.radius;}
+  constructor(geo,mat,cap){this.geo=geo;this.mat=mat;this.cap=cap;this.B=new Map();this.slabs=[];this.fr=[];this.bs=64;geo.computeBoundingSphere();this.gr=geo.boundingSphere.radius;}
   _new(b,cap){const g=new THREE.BufferGeometry();for(const k in this.geo.attributes)g.setAttribute(k,this.geo.attributes[k]);if(this.geo.index)g.setIndex(this.geo.index);
     const cx=(b.bx+.5)*this.bs,cz=(b.bz+.5)*this.bs;g.boundingSphere=new THREE.Sphere(new THREE.Vector3(cx,8,cz),Math.hypot(this.bs*.5,this.bs*.5,16)+this.gr+14);
     const m=new THREE.InstancedMesh(g,this.mat,cap);m.setColorAt(0,WHITE);m.count=0;m.frustumCulled=true;m.visible=false;scene.add(m);
-    const sl={m,n:0,cap,free:[],mats:[],id:this.slabs.length,cx,cz,live:0};this.slabs.push(sl);return sl;}
+    const id=this.fr.length?this.fr.pop():this.slabs.length,sl={m,n:0,cap,free:[],mats:[],id,cx,cz,live:0};this.slabs[id]=sl;return sl;}
   _slab(x,z){const bx=Math.floor(x/this.bs),bz=Math.floor(z/this.bs),k=bx+','+bz;let b=this.B.get(k);if(!b){b={bx,bz,list:[]};this.B.set(k,b);}
     for(const sl of b.list)if(sl.free.length||sl.n<sl.cap)return sl;
     return (b.list[b.list.push(this._new(b,Math.min(4096,b.list.length?b.list[b.list.length-1].cap*2:this.cap)))-1]);}
+  _drop(sl){const b=this.B.get(Math.floor(sl.cx/this.bs)+','+Math.floor(sl.cz/this.bs));if(b){const j=b.list.indexOf(sl);if(j>=0)b.list.splice(j,1);if(!b.list.length)this.B.delete(Math.floor(sl.cx/this.bs)+','+Math.floor(sl.cz/this.bs));}
+    scene.remove(sl.m);sl.m.geometry.dispose();sl.m.dispose();this.slabs[sl.id]=null;this.fr.push(sl.id);}
   _g(id){return this.slabs[id>>>16];}
   flag(sl,c){sl.m.instanceMatrix.needsUpdate=true;if(c&&sl.m.instanceColor)sl.m.instanceColor.needsUpdate=true;}
   add(mx,color){const sl=this._slab(mx.elements[12],mx.elements[14]);let i;if(sl.free.length)i=sl.free.pop();else{i=sl.n++;sl.m.count=sl.n;}
     sl.m.setMatrixAt(i,mx);sl.m.setColorAt(i,color||WHITE);sl.mats[i]=mx.clone();sl.live++;sl.m.visible=true;this.flag(sl,true);return sl.id*65536+i;}
-  release(id){if(id<0)return;const sl=this._g(id),i=id&65535;if(!sl.mats[i])return;sl.m.setMatrixAt(i,ZERO);sl.mats[i]=null;sl.free.push(i);if(--sl.live<=0)sl.m.visible=false;this.flag(sl);}
+  release(id){if(id<0)return;const sl=this._g(id),i=id&65535;if(!sl.mats[i])return;sl.m.setMatrixAt(i,ZERO);sl.mats[i]=null;sl.free.push(i);if(--sl.live<=0){sl.m.visible=false;this._drop(sl);}else this.flag(sl);}
   hide(id){if(id<0)return;const sl=this._g(id);sl.m.setMatrixAt(id&65535,ZERO);this.flag(sl);}
   show(id){if(id<0)return;const sl=this._g(id),i=id&65535;if(!sl.mats[i])return;sl.m.setMatrixAt(i,sl.mats[i]);this.flag(sl);}
   setMat(id,mx){if(id<0)return;const sl=this._g(id),i=id&65535;sl.mats[i]=mx.clone();sl.m.setMatrixAt(i,mx);this.flag(sl);}
   tint(id,c){if(id<0)return;const sl=this._g(id);sl.m.setColorAt(id&65535,c);this.flag(sl,true);}
-  cull(px,pz,lim){for(const sl of this.slabs){if(sl.live<=0){sl.m.visible=false;continue;}sl.m.visible=Math.hypot(sl.cx-px,sl.cz-pz)<lim;}}
+  cull(px,pz,lim){for(const sl of this.slabs){if(!sl)continue;if(sl.live<=0){sl.m.visible=false;continue;}sl.m.visible=Math.hypot(sl.cx-px,sl.cz-pz)<lim;}}
 }
 const lambertAtlas=(extra)=>new THREE.MeshLambertMaterial(Object.assign({map:atlas},extra||{}));
 const leafPool=new Inst(tiledSphere(.76,LOWQ?7:9,LOWQ?5:7,T.LEAF),lambertAtlas(),4096);
@@ -904,7 +906,7 @@ if(L&&Math.hypot(x-L.x,z-L.z)<9)return false;if(NK&&Math.hypot(x-NK.x,z-NK.z)<5)
   // 나무
   for(let x=x0;x<x0+CS;x++)for(let z=z0;z<z0+CS;z++){
     const r1=R(),r2=R();const nf=nF(x*.09,z*.09),ty=gT(x,z);
-    const p=ty===4?.008:ty===5?(gH(x,z)<14?.022:.0):nf>.6?.075:.0035;if(r1>p)continue;
+    const p=ty===4?.0056:ty===5?(gH(x,z)<14?.0154:.0):nf>.75?.0375:nf>.6?.0525:.0025;if(r1>p)continue;
     if(!ok(x,z)||(ty!==0&&ty!==4&&ty!==5))continue;
     let near=false;for(let dx=-1;dx<=1&&!near;dx++)for(let dz=-1;dz<=1;dz++)if(occ.has(K(x+dx,z+dz))){near=true;break;}
     if(near)continue;S.trees.push({x,z,th:ty===4?2+Math.floor(r2*3):3+Math.floor(r2*3),kind:ty===4?'cactus':ty===5?'pine':'tree'});occ.add(K(x,z));
@@ -974,7 +976,7 @@ function unloadChunk(key){
   const inC=(x,z)=>Math.floor(x/CS)===c.cx&&Math.floor(z/CS)===c.cz;
   for(let i=trees.length-1;i>=0;i--)if(trees[i].cid===key){removeTree(trees[i]);trees.splice(i,1);}
   for(let i=obstacles.length-1;i>=0;i--)if(obstacles[i].cid===key){removeObstacleSilent(obstacles[i]);obstacles.splice(i,1);}
-  for(let i=items.length-1;i>=0;i--)if(inC(items[i].x,items[i].z)){scene.remove(items[i].g);items.splice(i,1);}
+  for(let i=items.length-1;i>=0;i--)if(inC(items[i].x,items[i].z)){scene.remove(items[i].g);disposeObj(items[i].g);items.splice(i,1);}
   for(let i=enemies.length-1;i>=0;i--)if(inC(enemies[i].hx,enemies[i].hz)){removeEnemy(enemies[i]);enemies.splice(i,1);}
   for(let i=fires.length-1;i>=0;i--)if(inC(fires[i].x,fires[i].z)){scene.remove(fires[i].g);fires.splice(i,1);}
   chunks.delete(key);
@@ -994,7 +996,7 @@ function streamChunks(budgetMs){
 }
 function resetWorld(){
   for(const key of [...chunks.keys()])unloadChunk(key);
-  for(const it of items)scene.remove(it.g);items.length=0;
+  for(const it of items){scene.remove(it.g);disposeObj(it.g);}items.length=0;
   for(const e of enemies)removeEnemy(e);enemies.length=0;nightStash.length=0;
   for(const f of fires)scene.remove(f.g);fires.length=0;
   for(const p of projs)scene.remove(p.m);projs.length=0;
@@ -1214,15 +1216,17 @@ function changeForm(f,force){
 
 /* ===================== 동물(적) ===================== */
 const geoCache={};
-const bg=(w,h,d)=>{const k=w+','+h+','+d;const mn=Math.min(w,h,d);return geoCache[k]||(geoCache[k]=roundBox(w,h,d,Math.min(.1,mn*.32),mn<.2?2:4));};
+const shr=g=>{g.userData.shared=1;return g;};
+function disposeObj(root){root.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&!o.geometry.userData.shared)o.geometry.dispose();});}
+const bg=(w,h,d)=>{const k=w+','+h+','+d;const mn=Math.min(w,h,d);return geoCache[k]||(geoCache[k]=shr(roundBox(w,h,d,Math.min(.1,mn*.32),mn<.2?2:4)));};
 /* ===================== 동화 캐릭터 몬스터 (둥글둥글 치비 스타일) ===================== */
 const ellC={},cnC={},torC={};
 function ellG(rx,ry,rz){const k=rx.toFixed(3)+','+ry.toFixed(3)+','+rz.toFixed(3);if(ellC[k])return ellC[k];
   const big=Math.max(rx,ry,rz),ws=big<.1?8:big<.45?12:16,g=new THREE.SphereGeometry(1,ws,Math.round(ws*.7)),p=g.attributes.position,n=g.attributes.normal;
   for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),l=Math.hypot(x/rx,y/ry,z/rz)||1;n.setXYZ(i,x/rx/l,y/ry/l,z/rz/l);p.setXYZ(i,x*rx,y*ry,z*rz);}
-  g.computeBoundingBox();return ellC[k]=g;}
-const cnG=(r,h)=>{const k=r.toFixed(3)+','+h.toFixed(3);return cnC[k]||(cnC[k]=new THREE.ConeGeometry(r,h,8,1));};
-const torG=(R,t)=>{const k=R.toFixed(3)+','+t.toFixed(3);return torC[k]||(torC[k]=new THREE.TorusGeometry(R,t,6,14));};
+  g.computeBoundingBox();return ellC[k]=shr(g);}
+const cnG=(r,h)=>{const k=r.toFixed(3)+','+h.toFixed(3);return cnC[k]||(cnC[k]=shr(new THREE.ConeGeometry(r,h,8,1)));};
+const torG=(R,t)=>{const k=R.toFixed(3)+','+t.toFixed(3);return torC[k]||(torC[k]=shr(new THREE.TorusGeometry(R,t,6,14)));};
 const GOLD=0xffd84a;
 function mk(){const g=new THREE.Group(),mats={},legs=[],fm={};
   const mat=h=>mats[h]||(mats[h]=new THREE.MeshLambertMaterial({color:h}));
@@ -1651,7 +1655,7 @@ function spawnEnemy(kind,x,z,home,spo){
 }
 function setEnemyLv(e,lv){const hpM=1+.3*(lv-1),dmgM=1+.16*(lv-1);e.lv=lv;e.maxHp=e.hp=Math.round(e.sp.hp*hpM);e.dmg=Math.round(e.sp.dmg*dmgM*2)/2;}
 function flash(e,hex){e.mats.forEach(m=>m.emissive.setHex(hex));}
-function removeEnemy(e){e.dead=true;scene.remove(e.g);scene.remove(e.blob);if(e.ring)scene.remove(e.ring);if(e.bar){e.bar.remove();e.bar=null;}if(e.tag){e.tag.remove();e.tag=null;}if(e.ei){e.ei.remove();e.ei=null;}}
+function removeEnemy(e){e.dead=true;scene.remove(e.g);disposeObj(e.g);scene.remove(e.blob);if(e.ring){scene.remove(e.ring);e.ring.geometry.dispose();}if(e.bar){e.bar.remove();e.bar=null;}if(e.tag){e.tag.remove();e.tag=null;}if(e.ei){e.ei.remove();e.ei=null;}}
 /* ----- 전투 ----- */
 function hurtEnemy(e,dmg,fx,fz,kn,fire,elem){
   if(e.dead)return;const mult=elemMult(elem,e);dmg=Math.round(dmg*mult*10)/10;e.hp-=dmg;e.hurtT=.18;flash(e,0x888888);e.showHp=3.5;
@@ -2604,7 +2608,7 @@ function updateStartPlace(dt,now){
   startG.mat.uniforms.t.value=now;startG.inner.rotation.z+=dt*.25;startG.outer.rotation.z-=dt*.06;
   if(dv<60){if(Math.random()<dt*9){const a=Math.random()*6.283;emit(START_GATE.x+Math.cos(a)*1.7,STARTV.y+2.2+Math.sin(a)*1.7,START_GATE.z,1,Math.random()<.5?0xcfa8ff:0x8fe8ff,{spd:.3,up:.6,life:.9,size:.16,grav:0});}
     if(Math.random()<dt*7){const a=Math.random()*6.283,r=.7+Math.random()*1.2;emit(STARTV.x+Math.cos(a)*r,STARTV.y+.15,STARTV.z+Math.sin(a)*r,1,Math.random()<.5?0xcfb8ff:0x8fe8ff,{spd:.15,up:1.3,life:1.1,size:.14,grav:0});}}}
-function disposeVillage(V){removeLamps('v'+V.key);scene.remove(V.group);for(const [cx,cz] of V.cols)OBm.delete(kk(cx,cz));for(const id in V.npcs)V.npcs[id].tag.remove();vils.delete(V.key);if(curV===V)curV=null;}
+function disposeVillage(V){removeLamps('v'+V.key);scene.remove(V.group);disposeObj(V.group);for(const [cx,cz] of V.cols)OBm.delete(kk(cx,cz));for(const id in V.npcs)V.npcs[id].tag.remove();vils.delete(V.key);if(curV===V)curV=null;}
 function registerVillageColliders(){for(const [cx,cz,top] of STARTV.cols)OBm.set(kk(cx,cz),{tree:true,top,dead:false,solid:true,vil:true});for(const V of vils.values())for(const [cx,cz,top] of V.cols)OBm.set(kk(cx,cz),{tree:true,top,dead:false,solid:true,vil:true});}
 /* 정적 메쉬 병합: 같은 재질끼리 묶어 드로우콜을 크게 줄임 (움직이는 것은 userData.noMerge 로 제외) */
 function mergeStatic(root,byMat){
@@ -2919,7 +2923,7 @@ function updatePlayer(dt){
     if(canMag&&(it.type==='jelly'||it.type==='gem'||it.type==='apple'||it.type==='coin')&&d<(it.type==='coin'?3.6:2.4)&&dy<2.4){it.x+=dx/(d||1)*7*dt;it.z+=dz/(d||1)*7*dt;it.y+=((P.y+.5)-it.y)*4*dt;}
     if(ESS[it.type]&&(it.lvl||1)>(P.essLv[it.type]||0)+1){it.hT=(it.hT||0)-dt;if(d<2.4&&it.hT<=0){it.hT=4;toast('🔒 먼저 '+ESS[it.type].n+' '+((P.essLv[it.type]||0)+1)+'단계를 얻어야 해요',3);}continue;}
     const reach=ESS[it.type]?1.1:.85;
-    if(d<reach&&dy<1.5&&canMag){it.dead=true;scene.remove(it.g);if(it.idx!==undefined&&it.cid&&it.type!=='rainbow')dl(it.cid).it.push(it.idx);
+    if(d<reach&&dy<1.5&&canMag){it.dead=true;scene.remove(it.g);disposeObj(it.g);if(it.idx!==undefined&&it.cid&&it.type!=='rainbow')dl(it.cid).it.push(it.idx);
       if(it.type==='coin'){giveGold(it.lvl||1);refreshAll();sfx('pick');emit(it.x,it.y,it.z,6,0xffd23a,{spd:1.5,up:2,life:.4,size:.16});}
       else if(it.type==='jelly'){P.jelly++;qEvent('jelly',null,1);sfx('pick');emit(it.x,it.y,it.z,6,0xff9ad5,{spd:1.5,up:2,life:.4,size:.16});}
       else if(it.type==='gem'){P.jelly+=5;qEvent('jelly',null,5);sfx('pick');floatText('+5',it.x,it.y+.4,it.z,'#7ff');emit(it.x,it.y,it.z,10,0x5ff2ff,{spd:2,up:2,life:.5,size:.18});}
@@ -3541,7 +3545,7 @@ $('reBtn').addEventListener('click',()=>{respawn();canvas.focus();});
 $('contBtn').addEventListener('click',()=>{$('win').classList.remove('show');});
 requestAnimationFrame(frame);
 // 디버그/테스트용
-window.__game={buildNpc,vLay,qDef,qScore,DIFN,camera,terrainMat,OL_MAT,persona,personaIdx,finishQuest,startRbTemp,endRbTemp,makeSave,warpCost,IT,dk,qVil,applySave,get mapCx(){return mapCx;},get mapCz(){return mapCz;},projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
+window.__game={items,fires,lamps,trees,obstacles,chunks,deltas,buildNpc,vLay,qDef,qScore,DIFN,camera,terrainMat,OL_MAT,persona,personaIdx,finishQuest,startRbTemp,endRbTemp,makeSave,warpCost,IT,dk,qVil,applySave,get mapCx(){return mapCx;},get mapCz(){return mapCz;},projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
   start:()=>$('startBtn').click(),ENV,W,SLP,nightStash,startSleep,updateSleep,spawnGhost,onNightChange,isNightNow,updateEnv,newWeather,openMap,askWarp,confirmWarp,warpCost,get mapPins(){return mapPins;},rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,lamps,updateProjs,inStartZone,SAFE_R,STARTV,START_GATE,get startG(){return startG;},arenaHold,holdArena,warpDest,spawnMidBoss,tickMidBoss,gH,topGround,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
 })();
 </script>
