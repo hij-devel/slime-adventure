@@ -157,6 +157,8 @@ body.touch #touch{display:block}
 .irow .btn.blue{box-shadow:0 3px 0 #16397d}.irow .btn.gray{box-shadow:0 3px 0 #33404d}
 .irow.dim{opacity:.5}
 #title .card{position:relative}#verTag{position:absolute;right:14px;top:10px;font-size:13px;font-weight:800;letter-spacing:.5px;padding:2px 10px;border-radius:12px;background:rgba(0,0,0,.35);border:1.5px solid rgba(255,231,180,.6);color:#ffe7b4;text-shadow:0 1px 0 #0006}
+.dif{display:inline-block;font-size:11px;font-weight:800;line-height:15px;padding:0 7px;border-radius:9px;vertical-align:middle;border:1px solid #0006;color:#fff}
+.dif.d0{background:linear-gradient(#5fd37a,#2e9e4f)}.dif.d1{background:linear-gradient(#ffd45a,#d99a10);color:#3a2400}.dif.d2{background:linear-gradient(#ff7a7a,#c93030)}
 #questSum{display:flex;gap:6px;justify-content:center;margin:2px 0 8px;flex-wrap:wrap}
 #questSum span{background:rgba(0,0,0,.34);border:1px solid rgba(255,231,180,.35);border-radius:12px;padding:2px 10px;font-size:12.5px}
 #questBody{max-height:min(62vh,520px);overflow-y:auto;padding:2px 4px 4px 2px;margin-bottom:8px}
@@ -334,7 +336,7 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.38</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.39</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -1791,6 +1793,7 @@ function shoot(){
   for(const e of enemies){if(e.dead)continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d>13||d<.3||Math.abs(e.y-P.y)>6)continue;
     if(d<bd){bd=d;best=Math.atan2(dx,dz);}}
   if(best!==null)yaw=best;
+  P.yaw=yaw;
   const wl=essLvOf('water'),offs=wl>=5?[-.64,-.48,-.32,-.16,0,.16,.32,.48,.64]:wl===4?[-.6,-.4,-.2,0,.2,.4,.6]:wl===3?[-.46,-.23,0,.23,.46]:wl===2?[-.3,0,.3]:[0];
   for(const o of offs){const ya=yaw+o,m=new THREE.Mesh(projGeo,projMat);const sx=P.x+Math.sin(ya)*.6,sz=P.z+Math.cos(ya)*.6,sy=P.y+.55;m.position.set(sx,sy,sz);scene.add(m);
     projs.push({x:sx,y:sy,z:sz,vx:Math.sin(ya)*11.9,vz:Math.cos(ya)*11.9,life:(6+essLvOf('water'))/11.9,max:(6+essLvOf('water'))/11.9,m});}
@@ -2021,7 +2024,19 @@ const QLIST=[
   {t:'kill',k:'fox',n:6,g:90,xp:70},{t:'kill',k:'scorpion',n:6,g:130,xp:100},{t:'kill',k:'penguin',n:6,g:130,xp:100},{t:'kill',k:'wolf',n:4,g:160,xp:130,item:'potS'},{t:'kill',k:'goat',n:4,g:160,xp:130},{t:'kill',k:'camel',n:3,g:180,xp:150,item:'atk'}
 ];
 const QBIO={fennec:'사막',armadillo:'사막',lizard:'사막',arcticfox:'설원',polar:'설원',lynx:'숲·설원',ram:'설산',scorpion:'사막',snake:'사막',camel:'사막',penguin:'설원',goat:'설산',wolf:'숲·설원'};
+const DIFN=[{n:'쉬움',ic:'🟢',m:1},{n:'보통',ic:'🟡',m:1.3},{n:'어려움',ic:'🔴',m:1.7}];
+function qScore(d){
+  if(d.t==='kill'){const sp=d.k==='any'?null:SP[d.k];const w=d.k==='any'?1.3:(sp&&sp.tier>=1?2.4:1);return d.n*w;}
+  return d.n*({jelly:.3,apple:.45,level:2.4,ess:4,boss:22,explore:.09}[d.t]||1);}
+const DIFC=new Map(),LV1=150,LV2=250;
 function qDef(i){
+  let r=DIFC.get(i);if(r)return r;const b=qDefRaw(i);
+  const sc=b.g+(b.xp||0)*.6+qScore(b)*.8,lv=sc<LV1?0:sc<LV2?1:2,m=DIFN[lv].m;
+  r=Object.assign({},b,{dif:lv,g:Math.round(b.g*m),xp:b.xp?Math.round(b.xp*m):0});
+  if(lv===2)r.item=b.item==='potS'||!b.item?'potL':b.item;
+  else if(lv===1&&!b.item)r.item='potS';
+  DIFC.set(i,r);return r;}
+function qDefRaw(i){
   if(typeof i==='string'){const a=i.split(':');return vqDef(a[0],+a[1],a[2]);}
   if(i<QLIST.length)return QLIST[i];
   const j=i-QLIST.length,kinds=['rabbit','squirrel','frog','deer','pig','raccoon','any','jelly','boss','fox','wolf','goat','snail'],k=kinds[j%kinds.length],r=1+Math.floor(j/kinds.length);
@@ -2042,13 +2057,14 @@ function qText(d){
 const qShort=d=>d.t==='kill'?(d.k==='any'?'⚔️ 몬스터':QK[d.k][0]+' '+QK[d.k][1]):d.t==='jelly'?'🟣 젤리':d.t==='level'?'⭐ 레벨':d.t==='ess'?'✨ 정수':d.t==='apple'?'🍎 사과':d.t==='explore'?'🧭 탐험':'👑 보스';
 const qAbs=d=>d.t==='level'?P.level:d.t==='ess'?(P.essLv.fire||0)+(P.essLv.water||0)+(P.essLv.forest||0):null;
 function fillQuests(){}
+const qDifTag=d=>'<span class="dif d'+d.dif+'">'+DIFN[d.dif].ic+' '+DIFN[d.dif].n+'</span>';
 function qRewardText(d){return '💰'+d.g+(d.xp?' · ⭐'+d.xp+'XP':'')+(d.item?' · '+IT[d.item].ic+IT[d.item].n:'');}
 function qProg(q){const d=qDef(q.id),a=qAbs(d);return Math.min(d.n,a!==null?a:q.p);}
 function qCheck(){let any=false;
   for(let i=P.quests.length-1;i>=0;i--){const q=P.quests[i],d=qDef(q.id);if(typeof q.id==='string'){if(!q.ready&&qProg(q)>=d.n){q.ready=true;toast('❓ 의뢰 달성! 의뢰창(Q)에서 [완료]를 누르거나 '+persona(npcOf(q.id),qVil(q.id)).n+'에게 가세요',5);sfx('win');any=true;}continue;}
     if(qProg(q)>=d.n){
     P.quests.splice(i,1);P.qDone++;giveGold(d.g);if(d.xp)gainXp(d.xp);if(d.item){P.bag[d.item]=(P.bag[d.item]||0)+1;}
-    toast('📜 의뢰 완료! '+qText(d)+'  →  '+qRewardText(d),5);sfx('win');any=true;}}
+    toast('📜 의뢰 완료! ['+DIFN[d.dif].n+'] '+qText(d)+'  →  '+qRewardText(d),5);sfx('win');any=true;}}
   if(any){fillQuests();refreshAll();}else refreshQBox();}
 function qEvent(t,k,n){for(const q of P.quests){const d=qDef(q.id);if(d.t!==t)continue;if(t==='kill'&&d.k!=='any'&&d.k!==k)continue;q.p+=n||1;}qCheck();}
 function isQuestTarget(e){if(e.dead)return false;for(const q of P.quests){if(q.ready)continue;const d=qDef(q.id);if(d.t==='kill'&&(d.k==='any'||d.k===e.kind))return true;if(d.t==='boss'&&e.sp.tier===2)return true;}return false;}
@@ -2056,7 +2072,7 @@ function qKill(e){qEvent('kill',e.kind,1);if(e.sp.tier===2)qEvent('boss',null,1)
 function refreshQBox(){
   const b=P.buffs,bf=(b.atk>0?'<span class="bf">⚔️'+Math.ceil(b.atk)+'s</span> ':'')+(b.def>0?'<span class="bf">🛡️'+Math.ceil(b.def)+'s</span> ':'')+(P.rbTemp?'<span class="bf">🌈'+Math.ceil(P.rbTemp.t)+'s</span>':'');
   let h='<div class="qh"><span>📜 의뢰</span><span>'+bf+'</span></div>';
-  for(const q of P.quests){const d=qDef(q.id),s=typeof q.id==='string';h+='<div class="q'+(q.ready?' done':'')+'"><span>'+(s?persona(npcOf(q.id),qVil(q.id)).ic+' ':'')+qShort(d)+'</span><span>'+(q.ready?'✅ 완료':qProg(q)+'/'+d.n)+'</span></div>';}
+  for(const q of P.quests){const d=qDef(q.id),s=typeof q.id==='string';h+='<div class="q'+(q.ready?' done':'')+'"><span>'+(s?persona(npcOf(q.id),qVil(q.id)).ic+' ':'')+DIFN[d.dif].ic+' '+qShort(d)+'</span><span>'+(q.ready?'✅ 완료':qProg(q)+'/'+d.n)+'</span></div>';}
   if(!P.quests.length)h+='<div class="q"><span style="opacity:.8">🏘️ 마을 NPC에게 의뢰를 받아요</span></div>';
   const el=$('qbox');if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}
 }
@@ -2105,7 +2121,7 @@ function renderQuest(){
     const V=s?vilCell(...vk.split(',').map(Number)):null,pct=Math.min(100,pr/d.n*100);
     const rw=`<em>💰 ${d.g}</em>`+(d.xp?`<em>⭐ ${d.xp} XP</em>`:'')+(d.item?`<em>${IT[d.item].ic} ${IT[d.item].n}</em>`:'');
     return `<div class="qcard${q.ready?' rdy':''}" data-qrow="${qi}"><div class="qav" style="--c:${N?N.col:'#cfd8e3'}">${N?N.ic:'📜'}</div><div class="qbd">
-      <div class="qti">${s?d.ti:qShort(d)}</div><div class="qwho">${N?N.n+' · '+(V?V.name:'마을'):'모험 의뢰'}</div>
+      <div class="qti">${qDifTag(d)} ${s?d.ti:qShort(d)}</div><div class="qwho">${N?N.n+' · '+(V?V.name:'마을'):'모험 의뢰'}</div>
       <div class="qtx">${qText(d)}</div>
       <div class="qpr"><i style="width:${pct}%"></i><b>${q.ready?'달성!':pr+' / '+d.n}</b></div>
       <div class="qrw">${rw}</div>
@@ -2591,21 +2607,21 @@ function renderTalk(){
   const id=talkId;if(!id)return;const vk=talkV?talkV.key:'0,0',N=persona(id,vk),act=VIL_ACT(id,vk);let say=N.hello,h='';
   $('talkTitle').textContent=N.ic+' '+N.n;
   if(act){const d=qDef(act.id),pr=qProg(act);
-    if(act.ready){say=d.ok;h+=`<div class="irow"><div class="tx"><b>✅ ${d.ti}</b><small>${qText(d)}</small><small>보상: ${qRewardText(d)}</small></div><button class="btn" data-turn="${id}">보상 받기</button></div>`;}
-    else{say=d.ask;h+=`<div class="irow"><div class="tx"><b>⏳ ${d.ti}</b><small>${qText(d)}</small><small>보상: ${qRewardText(d)}</small><div class="pbar"><i style="width:${pr/d.n*100}%"></i></div></div><div><b>${pr}/${d.n}</b></div></div>`;}
+    if(act.ready){say=d.ok;h+=`<div class="irow"><div class="tx"><b>✅ ${d.ti} ${qDifTag(d)}</b><small>${qText(d)}</small><small>보상: ${qRewardText(d)}</small></div><button class="btn" data-turn="${id}">보상 받기</button></div>`;}
+    else{say=d.ask;h+=`<div class="irow"><div class="tx"><b>⏳ ${d.ti} ${qDifTag(d)}</b><small>${qText(d)}</small><small>보상: ${qRewardText(d)}</small><div class="pbar"><i style="width:${pr/d.n*100}%"></i></div></div><div><b>${pr}/${d.n}</b></div></div>`;}
   }else{const idx=P.vq.done[dk(id,vk)]||0,d=vqDef(id,idx,vk);say=idx===0?N.hello+'<br>'+d.ask:d.ask;
-    h+=`<div class="irow"><div class="tx"><b>❗ ${d.ti}</b><small>${qText(d)}</small><small>보상: ${qRewardText(d)}</small></div><button class="btn blue" data-acc="${id}">수락</button></div>`;}
+    h+=`<div class="irow"><div class="tx"><b>❗ ${d.ti} ${qDifTag(d)}</b><small>${qText(d)}</small><small>보상: ${qRewardText(d)}</small></div><button class="btn blue" data-acc="${id}">수락</button></div>`;}
   if(id==='merchant')h+=`<div class="irow"><div class="ic">🏪</div><div class="tx"><b>상점</b><small>물약과 장비를 사고팔 수 있어요</small></div><button class="btn gray" data-shop="1">상점 열기</button></div>`;
   h+=`<div class="sub" style="margin-top:6px">📍 ${talkV?talkV.name:''} · 완료한 의뢰: ${P.vq.done[dk(id,vk)]||0}개 (전체 ${P.qDone}개)</div>`;
   $('talkBody').innerHTML=`<div class="npcHead"><div class="npcFace" style="--c:${N.col}">${N.ic}</div><div class="bubble">${say}</div></div>`+h;
 }
 function acceptQuest(id){const vk=talkV?talkV.key:'0,0';if(VIL_ACT(id,vk))return;const idx=P.vq.done[dk(id,vk)]||0;P.quests.push({id:id+':'+idx+(vk==='0,0'?'':':'+vk),p:0,ready:false,hx:talkV?talkV.x:45.5,hz:talkV?talkV.z:.5});
-  const d=qDef(P.quests[P.quests.length-1].id);toast('📜 의뢰 수락: '+d.ti,3);sfx('pick');qCheck();refreshAll();renderTalk();}
+  const d=qDef(P.quests[P.quests.length-1].id);toast('📜 의뢰 수락: ['+DIFN[d.dif].n+'] '+d.ti,3);sfx('pick');qCheck();refreshAll();renderTalk();}
 function turnInQuest(id){const a=VIL_ACT(id,talkV?talkV.key:'0,0');if(!a||!a.ready)return;finishQuest(a);renderTalk();}
 function finishQuest(a){const d=qDef(a.id),id=npcOf(a.id),vk=qVil(a.id);
   P.quests.splice(P.quests.indexOf(a),1);P.vq.done[dk(id,vk)]=(P.vq.done[dk(id,vk)]||0)+1;P.qDone++;
   giveGold(d.g);if(d.xp)gainXp(d.xp);if(d.item)P.bag[d.item]=(P.bag[d.item]||0)+1;
-  toast('📜 의뢰 완료! '+d.ti+'  →  '+qRewardText(d),5);sfx('win');
+  toast('📜 의뢰 완료! ['+DIFN[d.dif].n+'] '+d.ti+'  →  '+qRewardText(d),5);sfx('win');
   const n=talkV&&talkV.key===vk&&talkV.npcs&&talkV.npcs[id];if(n)emit(n.x,n.y+1.8,n.z,24,0xffe27a,{spd:3,up:3.5,life:.9,size:.26});else emit(P.x,P.y+1.2,P.z,24,0xffe27a,{spd:3,up:3.5,life:.9,size:.26});
   refreshAll();autosave();}
 function renderWarp(){
@@ -2679,7 +2695,7 @@ function updatePlayer(dt){
   const sprint=(P.form==='basic'||P.form==='rainbow')&&!swimming&&len>.1&&(keys.ShiftLeft||keys.ShiftRight||touchDown);
   if(sprint){speed*=1.75;if(P.onGround&&Math.random()<dt*22)emit(P.x-Math.sin(P.yaw)*.3,P.y+.1,P.z-Math.cos(P.yaw)*.3,1,0xffffff,{spd:.7,up:.7,life:.35,size:.2,grav:0});}
   P.moving=len>.1;
-  if(P.moving&&!(P.atk&&(P.atk.type==='fire'||P.atk.type==='basic')))P.yaw=lerpAngle(P.yaw,Math.atan2(wx,wz),1-Math.exp(-16*dt));
+  if(P.moving&&!(P.atk&&(P.atk.type==='fire'||P.atk.type==='basic'||P.atk.type==='water')))P.yaw=lerpAngle(P.yaw,Math.atan2(wx,wz),1-Math.exp(-16*dt));
   let mvx=wx*speed,mvz=wz*speed;
   if(P.atk&&P.atk.type==='forest'){mvx*=.55;mvz*=.55;}
   // 공격
@@ -2727,7 +2743,7 @@ function updatePlayer(dt){
     P.inWater=false;
     if(P.onGround)P.air2=false;
     if(jumpHeld&&P.onGround&&!P.atk){P.vy=9.6;P.onGround=false;P.squash=-.2;sfx('jump');}
-    else if(jPress&&!P.onGround&&!P.air2&&P.form==='basic'&&!P.atk){P.vy=9.6;P.air2=true;P.squash=-.25;sfx('jump');emit(P.x,P.y+.1,P.z,14,0xcfeaff,{spd:2.4,up:.4,life:.45,size:.2,grav:0});}
+    else if(jPress&&!P.onGround&&!P.air2&&P.form==='basic'&&!P.atk){P.vy=12.6;P.air2=true;P.squash=-.25;sfx('jump');emit(P.x,P.y+.1,P.z,14,0xcfeaff,{spd:2.4,up:.4,life:.45,size:.2,grav:0});}
     const crate=pushable(mvx,mvz,dt);
     const need=moveH(P,mvx,mvz,dt,P.r,P.form==='water'||P.form==='rainbow',true);
     if(crate){if(pushO===crate.o)pushT+=dt;else{pushO=crate.o;pushT=0;if(!pushHint){pushHint=true;toast('📦 기본 슬라임으로 상자를 계속 밀면 밀려나요!',3.2);}}
@@ -3397,7 +3413,7 @@ $('reBtn').addEventListener('click',()=>{respawn();canvas.focus();});
 $('contBtn').addEventListener('click',()=>{$('win').classList.remove('show');});
 requestAnimationFrame(frame);
 // 디버그/테스트용
-window.__game={camera,terrainMat,OL_MAT,persona,personaIdx,finishQuest,startRbTemp,endRbTemp,makeSave,warpCost,IT,dk,qVil,applySave,get mapCx(){return mapCx;},get mapCz(){return mapCz;},projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
+window.__game={qDef,qScore,DIFN,camera,terrainMat,OL_MAT,persona,personaIdx,finishQuest,startRbTemp,endRbTemp,makeSave,warpCost,IT,dk,qVil,applySave,get mapCx(){return mapCx;},get mapCz(){return mapCz;},projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
   start:()=>$('startBtn').click(),ENV,W,SLP,nightStash,startSleep,updateSleep,spawnGhost,onNightChange,isNightNow,updateEnv,newWeather,openMap,askWarp,confirmWarp,warpCost,get mapPins(){return mapPins;},rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,lamps,updateProjs,inStartZone,SAFE_R,STARTV,START_GATE,get startG(){return startG;},arenaHold,holdArena,warpDest,spawnMidBoss,tickMidBoss,gH,topGround,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
 })();
 </script>
