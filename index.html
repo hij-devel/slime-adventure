@@ -284,6 +284,9 @@ body.touch #talkBtn{bottom:auto;top:56%;font-size:15px}
 .npcHead{display:flex;gap:10px;align-items:center;margin:4px 0 8px}
 .npcFace{font-size:34px;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c,#fff);border:3px solid #ffe7b4;flex:none}
 .bubble{flex:1;background:rgba(255,255,255,.93);color:#3a2858;border-radius:14px;padding:8px 12px;font-size:14px;line-height:1.4;text-align:left}
+body.touch .panel,body.touch .ov,body.touch #toast{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.touch #hud,body.touch .panel,body.touch .btn,body.touch .slot,body.touch .qslot,body.touch .tabs button,body.touch .mod h1,body.touch #toast,body.touch .eic,body.touch .wp,body.touch .ft,body.touch .btag,body.touch #bossbar{text-shadow:0 1.5px 0 rgba(48,24,72,.8)}
+body.touch .btn::after{display:none}
 /* ===== 동화풍 마감 (둥근 글자 외곽선 · 광택 · 비네트) ===== */
 #hud,.panel,.btn,.slot,.qslot,.tabs button,.mod h1,#toast,.eic,.wp,.ft,.btag,#bossbar{text-shadow:0 1.5px 0 rgba(48,24,72,.75),1.2px 0 0 rgba(48,24,72,.45),-1.2px 0 0 rgba(48,24,72,.45),0 -1px 0 rgba(48,24,72,.35)}
 .panel{background:linear-gradient(rgba(124,92,160,.7),rgba(76,50,112,.74)),radial-gradient(circle at 20% 0,rgba(255,255,255,.2),transparent 60%);border-radius:20px;box-shadow:0 5px 0 rgba(56,30,84,.5),0 8px 18px rgba(40,16,70,.28),inset 0 0 0 2px rgba(255,255,255,.18),inset 0 8px 14px rgba(255,255,255,.1)}
@@ -330,7 +333,7 @@ body.touch #talkBtn{bottom:auto;top:56%;font-size:15px}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.35</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.36</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -404,6 +407,7 @@ body.touch #talkBtn{bottom:auto;top:56%;font-size:15px}
 <div id="menu" class="ov"><div class="card panel">
   <h1 style="font-size:34px">⏸ 일시정지</h1>
   <p id="saveInfo"></p>
+  <div class="row"><button class="btn sm gray" id="mQual" type="button">🎨 그래픽: 자동</button></div>
   <div class="row"><button class="btn sm" id="mSave">💾 저장</button><button class="btn sm blue" id="mLoad">📂 불러오기</button></div>
   <div class="row"><button class="btn sm gray" id="mCopy">📋 저장 코드 복사</button><button class="btn sm gray" id="mImport">⌨ 코드로 불러오기</button></div>
   <textarea id="codeBox" placeholder="여기에 저장 코드를 붙여넣고 '코드로 불러오기'를 누르세요" spellcheck="false"></textarea>
@@ -420,6 +424,9 @@ if (!window.THREE) { document.body.insertAdjacentHTML('beforeend','<div style="p
 
 /* ===================== 기본 도구 ===================== */
 const CS = 16, WL = 3, GRAV = 30, REG = 64;
+const QSET=(()=>{let v='auto';try{v=new URLSearchParams(location.search).get('q')||localStorage.getItem('slimeQ')||'auto';}catch(_){}return v;})();
+const TOUCHDEV=('ontouchstart' in window)||(matchMedia&&matchMedia('(pointer:coarse)').matches);
+const LOWQ=QSET==='low'||(QSET!=='high'&&(TOUCHDEV||(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4));
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp = (a,b,t)=>a+(b-a)*t;
 const rand = (a,b)=>a+Math.random()*(b-a);
@@ -455,7 +462,7 @@ function addOutlines(g,minSize){
   for(const m of list){
     const geo=m.geometry;if(!geo.boundingBox)geo.computeBoundingBox();
     const b=geo.boundingBox,mx=Math.max(b.max.x-b.min.x,b.max.y-b.min.y,b.max.z-b.min.z);
-    const mnS=Math.min(b.max.x-b.min.x,b.max.y-b.min.y,b.max.z-b.min.z);if(mx<(minSize||.1)||mnS<.12)continue;
+    const mnS=Math.min(b.max.x-b.min.x,b.max.y-b.min.y,b.max.z-b.min.z);if(mx<(minSize||.1)*(LOWQ?2.2:1)||mnS<(LOWQ?.2:.12))continue;
     const o=new THREE.Mesh(geo,OL_MAT);o.userData.ol=1;m.add(o);outs.push(o);
   }
   return outs;
@@ -620,12 +627,13 @@ SITES.guards=[{kind:'pig',...findDry(SITES.fire.x+3,SITES.fire.z+1,5)},{kind:'ra
 
 /* ===================== 렌더러 / 씬 ===================== */
 const canvas=$('c');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+const renderer=new THREE.WebGLRenderer({canvas,antialias:!LOWQ,powerPreference:'high-performance'});
+const DPR=window.devicePixelRatio||1,PR_MAX=LOWQ?Math.min(DPR,1.5):Math.min(DPR,2),PR_MIN=LOWQ?.7:.8;let curPR=LOWQ?Math.min(DPR,1.25):PR_MAX;
+renderer.setPixelRatio(curPR);
 const scene=new THREE.Scene();
 const SKY=0xf1dff0;   // 지평선 안개색 (연한 복숭아빛 라벤더)
 scene.background=new THREE.Color(SKY);
-scene.fog=new THREE.Fog(SKY,24,64);
+scene.fog=new THREE.Fog(SKY,LOWQ?18:24,LOWQ?49:64);
 const camera=new THREE.PerspectiveCamera(55,1,.1,95);
 const ambL=new THREE.AmbientLight(0xe6dcff,.6);scene.add(ambL);
 const sun=new THREE.DirectionalLight(0xfff0c4,.78);sun.position.set(.6,1,.4);scene.add(sun);
@@ -669,7 +677,7 @@ const atlas=makeAtlas();
 function tileUV(t){const c=t%4,r=Math.floor(t/4),e=.5/64;return [c/4+e,1-(r+1)/4+e,(c+1)/4-e,1-r/4-e];}
 function tiledBox(w,h,d,tile){const g=new THREE.BoxGeometry(w,h,d);const [u0,v0,u1,v1]=tileUV(tile),uv=g.attributes.uv;
   for(let i=0;i<uv.count;i++)uv.setXY(i,u0+uv.getX(i)*(u1-u0),v0+uv.getY(i)*(v1-v0));return g;}
-function tiledRound(w,h,d,tile,r){const g=roundBox(w,h,d,r,4);const [u0,v0,u1,v1]=tileUV(tile),uv=g.attributes.uv;
+function tiledRound(w,h,d,tile,r,seg){const g=roundBox(w,h,d,r,seg||4);const [u0,v0,u1,v1]=tileUV(tile),uv=g.attributes.uv;
   for(let i=0;i<uv.count;i++)uv.setXY(i,u0+uv.getX(i)*(u1-u0),v0+uv.getY(i)*(v1-v0));return g;}
 function tiledSphere(rad,ws,hs,tile){const g=new THREE.SphereGeometry(rad,ws,hs);const [u0,v0,u1,v1]=tileUV(tile),uv=g.attributes.uv;
   for(let i=0;i<uv.count;i++)uv.setXY(i,u0+uv.getX(i)*(u1-u0),v0+uv.getY(i)*(v1-v0));return g;}
@@ -789,9 +797,9 @@ class Inst{
   tint(i,c){if(i<0)return;this.m.setColorAt(i,c);this.flag(true);}
 }
 const lambertAtlas=(extra)=>new THREE.MeshLambertMaterial(Object.assign({map:atlas},extra||{}));
-const leafPool=new Inst(tiledSphere(.76,11,8,T.LEAF),lambertAtlas(),40000);
-const trunkPool=new Inst(tiledRound(.86,1.12,.86,T.LOG,.24),lambertAtlas(),6000);
-const cactusPool=new Inst(tiledRound(.8,1.12,.8,T.CACTUS,.3),lambertAtlas(),3000);
+const leafPool=new Inst(tiledSphere(.76,LOWQ?7:9,LOWQ?5:7,T.LEAF),lambertAtlas(),40000);
+const trunkPool=new Inst(tiledRound(.86,1.12,.86,T.LOG,.24,LOWQ?3:4),lambertAtlas(),6000);
+const cactusPool=new Inst(tiledRound(.8,1.12,.8,T.CACTUS,.3,LOWQ?3:4),lambertAtlas(),3000);
 const PINES=[[.45,.75,.55],[.38,.66,.5],[.5,.8,.6]];
 const crateGeo=tiledRound(.96,.96,.96,T.CRATE,.1);
 const cratePool=new Inst(crateGeo,lambertAtlas(),4000);
@@ -811,7 +819,7 @@ function addTree(sp,cid){
   for(let k=0;k<th;k++)t.trunk.push(t.tp.add(mat4(x+.5,h+k+.5,z+.5)));
   if(cactus){OBm.set(kk(x,z),{tree:true,top:h+th,dead:false,solid:true});t.vis=new Uint8Array(0);trees.push(t);return t;}
   OBm.set(kk(x,z),{tree:true,top:h+th,dead:false,solid:true});
-  const addLeaf=(dx,dy,dz)=>{if(Math.random()<(Math.abs(dx)===2||Math.abs(dz)===2?.3:.1))return;const c=(pine?PINES:GREENS)[Math.floor(Math.random()*(pine?PINES:GREENS).length)];
+  const addLeaf=(dx,dy,dz)=>{if(Math.random()<(Math.abs(dx)===2||Math.abs(dz)===2?.3:.1)+(LOWQ?.22:0))return;const c=(pine?PINES:GREENS)[Math.floor(Math.random()*(pine?PINES:GREENS).length)];
     const id=leafPool.add(mat4(x+.5+dx,h+th+dy+.5,z+.5+dz),new THREE.Color(c[0],c[1],c[2]));t.leaves.push(id);t.lpos.push([x+.5+dx,h+th+dy+.5,z+.5+dz]);};
   for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){if(Math.abs(dx)===2&&Math.abs(dz)===2)continue;if(!dx&&!dz)continue;addLeaf(dx,-1,dz);}
   for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)addLeaf(dx,0,dz);
@@ -933,7 +941,7 @@ if(L&&Math.hypot(x-L.x,z-L.z)<9)return false;if(NK&&Math.hypot(x-NK.x,z-NK.z)<5)
 }
 
 /* ===================== 청크 불러오기 / 내보내기 ===================== */
-const chunks=new Map(),explored=new Set(),LOAD_R=4,UNLOAD_R=6;
+const chunks=new Map(),explored=new Set(),LOAD_R=LOWQ?3:4,UNLOAD_R=LOWQ?5:6;
 const ckey=(cx,cz)=>cx+','+cz;
 function loadChunk(cx,cz){
   const key=ckey(cx,cz);if(chunks.has(key))return;
@@ -3071,6 +3079,10 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);c
   pMat.uniforms.scale.value=fMat.uniforms.scale.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));}
 addEventListener('resize',resize);resize();
 let last=performance.now(),saveT=0;
+{const qb=$('mQual'),lab={auto:'자동',high:'높음 (선명)',low:'낮음 (부드럽게 · 가벼움)'};
+ const upd=()=>{qb.textContent='🎨 그래픽: '+lab[QSET==='high'||QSET==='low'?QSET:'auto']+(QSET==='auto'?(LOWQ?' → 낮음':' → 높음'):'');};upd();
+ qb.addEventListener('click',()=>{const nx=QSET==='auto'?'low':QSET==='low'?'high':'auto';try{localStorage.setItem('slimeQ',nx);}catch(_){}
+   try{if(started)autosave();}catch(_){}qb.textContent='다시 불러오는 중…';setTimeout(()=>location.reload(),250);});}
 /* ===================== 낮 / 밤 · 날씨 ===================== */
 const DAY_SEC=420;
 const sst=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -3103,7 +3115,7 @@ const leafObj=mkPoints(120,(i)=>({p:[rand(0,44),rand(0,8),rand(0,44)],s:rand(.16
  'attribute float sz;attribute vec3 pc;uniform vec3 uCam;uniform float uTime,uScale;varying float vA;varying vec3 vC;void main(){vec3 p=position;float S=44.;float sp=14.+fract(p.y*5.7)*10.;float x=mod(p.x+uTime*sp-uCam.x+S*.5,S)-S*.5+uCam.x;float z=mod(p.z+sin(uTime*1.3+p.x)*1.5-uCam.z+S*.5,S)-S*.5+uCam.z;float y=uCam.y+p.y*.5-.3+sin(uTime*3.+p.z)*.6;vC=pc;vec4 mv=viewMatrix*vec4(x,y,z,1.);vA=1.-smoothstep(12.,24.,-mv.z);gl_PointSize=sz*uScale/max(.5,-mv.z);gl_Position=projectionMatrix*mv;}',
  'uniform float uA;varying float vA;varying vec3 vC;void main(){gl_FragColor=vec4(vC,uA*vA);}');
 const spU={uCam:wxU.uCam,uTime:wxU.uTime,uScale:wxU.uScale,uK:{value:.5}};
-const sparkObj=(()=>{const n=150,pos=new Float32Array(n*3),sz=new Float32Array(n),col=new Float32Array(n*3),PC=[[1,.78,.9],[1,.95,.65],[.75,.9,1],[.85,.8,1],[.8,1,.85]];
+const sparkObj=(()=>{const n=LOWQ?70:150,pos=new Float32Array(n*3),sz=new Float32Array(n),col=new Float32Array(n*3),PC=[[1,.78,.9],[1,.95,.65],[.75,.9,1],[.85,.8,1],[.8,1,.85]];
   for(let i=0;i<n;i++){pos.set([rand(0,34),rand(0,7),rand(0,34)],i*3);sz[i]=rand(.1,.22);col.set(PC[i%5],i*3);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('sz',new THREE.BufferAttribute(sz,1));g.setAttribute('pc',new THREE.BufferAttribute(col,3));
   const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,uniforms:spU,
@@ -3220,7 +3232,7 @@ function applyEnvVisual(){
   mixc('hor',sd.uHor.value);mixc('mid',sd.uMid.value);mixc('top',sd.uTop.value);
   sd.uStar.value=nightW*(1-over*.9);sd.uSunVis.value=1-over*.9;
   scene.background.copy(sd.uHor.value);scene.fog.color.copy(sd.uHor.value);
-  const pr=Math.max(ENV.rainK||0,ENV.snowK||0);scene.fog.near=lerp(24,9,pr);scene.fog.far=lerp(64,34,pr);
+  const pr=Math.max(ENV.rainK||0,ENV.snowK||0);{const fk=LOWQ?.76:1;scene.fog.near=lerp(24,9,pr)*fk;scene.fog.far=lerp(64,34,pr)*fk;}
   const tint=[1*dayW+1*duskW+.42*nightW,1*dayW+.86*duskW+.48*nightW,1*dayW+.8*duskW+.82*nightW].map(v=>v*(1-over*.2));
   terrainMat.color.setRGB(tint[0],tint[1],tint[2]);waterMat.color.setRGB(tint[0],tint[1],tint[2]);
   ambL.color.setRGB(.9*dayW+1*duskW+.45*nightW,.86*dayW+.8*duskW+.52*nightW,1*dayW+.78*duskW+.9*nightW);ambL.intensity=(.6*dayW+.55*duskW+.5*nightW)*(1-over*.1);
@@ -3249,17 +3261,27 @@ function updateEnvUI(hr,ph,desert){
   const sb=$('sleepB');if(sb)sb.style.display=(ENV.night&&P.bed&&!SLP.on)?'block':'none';
   const el=$('env');if(el)el.innerHTML=s+(hints.length?'<small>'+hints.join('<br>')+'</small>':'');
 }
+const DRS={ema:16.7,t:0,up:0,prev:0};
+function adaptRes(now){
+  if(DRS.prev){const d=Math.min(200,now-DRS.prev);DRS.ema+=(d-DRS.ema)*.08;}DRS.prev=now;
+  if(!started||paused||document.hidden)return;
+  if(now-DRS.t<1500)return;DRS.t=now;
+  let n=curPR;
+  if(DRS.ema>23&&curPR>PR_MIN)n=Math.max(PR_MIN,curPR-.2);
+  else if(DRS.ema<15.5&&curPR<PR_MAX){if(++DRS.up>=3){n=Math.min(PR_MAX,curPR+.15);DRS.up=0;}}else DRS.up=0;
+  if(Math.abs(n-curPR)>.01){curPR=n;renderer.setPixelRatio(curPR);resize();}
+}
 function frame(now){
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame);adaptRes(now);
   let dt=Math.min(.05,(now-last)/1000);last=now;
   if(started&&!paused){if(SLP.on)updateSleep(dt);else{updatePlayer(dt);updateEcon(dt);updateEnv(dt);updateWorld(dt);}updateSlimeVisual(dt);saveT+=dt;if(saveT>45){saveT=0;autosave();}}
   else if(!started){P.t+=dt;cam.yaw+=dt*.12;}
   if(!paused)updateParticles(dt);
-  streamChunks(started?5:12);
+  streamChunks(started?(LOWQ?3:5):12);
   updateCamera(dt);updateUI(dt);
   skyDome.position.copy(camera.position);renderEnv(now);
   updateFairy(now/1000,dt);
-  for(const e of enemies){if(!e.outs)continue;const dd=Math.hypot(e.x-P.x,e.z-P.z);e.g.visible=dd<54;const near=dd<30;if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}
+  for(const e of enemies){if(!e.outs)continue;const dd=Math.hypot(e.x-P.x,e.z-P.z);e.g.visible=dd<(LOWQ?40:54);const near=dd<(LOWQ?20:30);if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}
   renderer.render(scene,camera);
 }
 applyFormVisual('basic');refreshQuest();refreshXp();applyEnvVisual();
