@@ -335,7 +335,7 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.43</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.44</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -3465,7 +3465,7 @@ function adaptRes(now){
   if(DRS.prev){const d=Math.min(200,now-DRS.prev);DRS.ema+=(d-DRS.ema)*.08;}DRS.prev=now;
   if(!started||paused||document.hidden)return;
   if(now-DRS.t<1500)return;DRS.t=now;
-  if(curPR<=PR_MIN+.01&&DRS.ema>32){DRS.slow=(DRS.slow||0)+1.5;if(DRS.slow>=10&&!LOWQ&&QSET==='auto'&&!DRS.fb){DRS.fb=1;try{localStorage.setItem('slimeQ','low');}catch(_){}toast('🐢 화면이 무거워서 가벼운 그래픽으로 바꿔요 (메뉴에서 변경 가능)',3);try{autosave();}catch(_){}setTimeout(()=>location.reload(),2200);}}else DRS.slow=0;
+  if(curPR<=PR_MIN+.21&&DRS.ema>26){DRS.slow=(DRS.slow||0)+1.5;if(DRS.slow>=7.5&&!LOWQ&&QSET==='auto'&&!DRS.fb){DRS.fb=1;try{localStorage.setItem('slimeQ','low');}catch(_){}toast('🐢 화면이 무거워서 가벼운 그래픽으로 바꿔요 (메뉴에서 변경 가능)',3);try{autosave();}catch(_){}setTimeout(()=>location.reload(),2200);}}else DRS.slow=0;
   let n=curPR;
   if(DRS.ema>23&&curPR>PR_MIN){n=Math.max(PR_MIN,curPR-.2);DRS.hold=now+20000;DRS.up=0;}
   else if(DRS.ema<18.5&&curPR<PR_MAX&&now>(DRS.hold||0)){if(++DRS.up>=4){n=Math.min(PR_MAX,curPR+.1);DRS.up=0;}}else DRS.up=0;
