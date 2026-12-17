@@ -335,7 +335,7 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.41</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.42</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -408,7 +408,7 @@ body.touch .btn::after{display:none}
   <div id="warpBody"></div><button class="btn sm gray" id="warpClose" type="button">닫기 (Esc)</button></div></div>
 <div id="menu" class="ov"><div class="card panel">
   <h1 style="font-size:34px">⏸ 일시정지</h1>
-  <p id="saveInfo"></p>
+  <p id="saveInfo"></p><p id="perfInfo" style="font-size:12px;opacity:.75;margin:2px 0 6px"></p>
   <div class="row"><button class="btn sm gray" id="mQual" type="button">🎨 그래픽: 자동</button></div>
   <div class="row"><button class="btn sm" id="mSave">💾 저장</button><button class="btn sm blue" id="mLoad">📂 불러오기</button></div>
   <p id="menuMsg"></p>
@@ -787,7 +787,7 @@ function updateFairy(t,dt){
 const ZERO=new THREE.Matrix4().makeScale(0,0,0),WHITE=new THREE.Color(1,1,1);
 class Inst{
   // 지역(32×32) 단위로 나눈 인스턴스 풀: 화면 밖/먼 구역은 통째로 그리지 않음
-  constructor(geo,mat,cap){this.geo=geo;this.mat=mat;this.cap=cap;this.B=new Map();this.slabs=[];this.fr=[];this.bs=64;geo.computeBoundingSphere();this.gr=geo.boundingSphere.radius;}
+  constructor(geo,mat,cap){this.geo=geo;this.mat=mat;this.cap=cap;this.B=new Map();this.slabs=[];this.fr=[];this.bs=32;geo.computeBoundingSphere();this.gr=geo.boundingSphere.radius;}
   _new(b,cap){const g=new THREE.BufferGeometry();for(const k in this.geo.attributes)g.setAttribute(k,this.geo.attributes[k]);if(this.geo.index)g.setIndex(this.geo.index);
     const cx=(b.bx+.5)*this.bs,cz=(b.bz+.5)*this.bs;g.boundingSphere=new THREE.Sphere(new THREE.Vector3(cx,8,cz),Math.hypot(this.bs*.5,this.bs*.5,16)+this.gr+14);
     const m=new THREE.InstancedMesh(g,this.mat,cap);m.setColorAt(0,WHITE);m.count=0;m.frustumCulled=true;m.visible=false;scene.add(m);
@@ -809,13 +809,14 @@ class Inst{
   cull(px,pz,lim){for(const sl of this.slabs){if(!sl)continue;if(sl.live<=0){sl.m.visible=false;continue;}sl.m.visible=Math.hypot(sl.cx-px,sl.cz-pz)<lim;}}
 }
 const lambertAtlas=(extra)=>new THREE.MeshLambertMaterial(Object.assign({map:atlas},extra||{}));
-const leafPool=new Inst(tiledSphere(.76,LOWQ?7:9,LOWQ?5:7,T.LEAF),lambertAtlas(),4096);
-const trunkPool=new Inst(tiledRound(.86,1.12,.86,T.LOG,.24,LOWQ?3:4),lambertAtlas(),1024);
-const cactusPool=new Inst(tiledRound(.8,1.12,.8,T.CACTUS,.3,LOWQ?3:4),lambertAtlas(),256);
+const leafPool=new Inst(tiledSphere(.76,LOWQ?6:9,LOWQ?4:7,T.LEAF),lambertAtlas(),4096);
+const leafFar=new Inst(tiledSphere(.76,LOWQ?4:5,3,T.LEAF),lambertAtlas(),4096);
+const trunkPool=new Inst(tiledRound(.86,1.12,.86,T.LOG,.24,LOWQ?2:3),lambertAtlas(),1024);
+const cactusPool=new Inst(tiledRound(.8,1.12,.8,T.CACTUS,.3,LOWQ?2:3),lambertAtlas(),256);
 const PINES=[[.45,.75,.55],[.38,.66,.5],[.5,.8,.6]];
-const crateGeo=tiledRound(.96,.96,.96,T.CRATE,.1);
+const crateGeo=tiledRound(.96,.96,.96,T.CRATE,.1,LOWQ?2:3);
 const cratePool=new Inst(crateGeo,lambertAtlas(),256);
-const stickPool=new Inst(roundBox(.15,.15,1.3,.07,2),new THREE.MeshLambertMaterial({color:0xffffff}),1024);
+const stickPool=new Inst(roundBox(.15,.15,1.3,.07,LOWQ?1:2),new THREE.MeshLambertMaterial({color:0xffffff}),1024);
 const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_p=new THREE.Vector3(),_s=new THREE.Vector3(1,1,1);
 const mat4=(x,y,z,rx=0,ry=0,rz=0,s=1)=>{_e.set(rx,ry,rz);_q.setFromEuler(_e);_p.set(x,y,z);_s.set(s,s,s);return _m.compose(_p,_q,_s);};
 
@@ -827,18 +828,19 @@ const GREENS=[[.85,1,.85],[.7,.95,.7],[.95,1.05,.8],[.78,.9,.65]];
 function addTree(sp,cid){
   const {x,z,th}=sp;if(OBget(x,z))return null;const h=gH(x,z);
   const cactus=sp.kind==='cactus',pine=sp.kind==='pine';
-  const t={x,z,h,th,cid,trunk:[],leaves:[],lpos:[],vis:null,near:false,charge:30,max:30,shown:0,tp:cactus?cactusPool:trunkPool};
+  const far0=(x-P.x)**2+(z-P.z)**2>900,t={x,z,h,th,cid,trunk:[],leaves:[],lpos:[],lcol:[],lp:far0?leafFar:leafPool,vis:null,near:false,charge:30,max:30,shown:0,tp:cactus?cactusPool:trunkPool};
   for(let k=0;k<th;k++)t.trunk.push(t.tp.add(mat4(x+.5,h+k+.5,z+.5)));
   if(cactus){OBm.set(kk(x,z),{tree:true,top:h+th,dead:false,solid:true});t.vis=new Uint8Array(0);trees.push(t);return t;}
   OBm.set(kk(x,z),{tree:true,top:h+th,dead:false,solid:true});
   const addLeaf=(dx,dy,dz)=>{if(Math.random()<(Math.abs(dx)===2||Math.abs(dz)===2?.3:.1)+(LOWQ?.22:0))return;const c=(pine?PINES:GREENS)[Math.floor(Math.random()*(pine?PINES:GREENS).length)];
-    const id=leafPool.add(mat4(x+.5+dx,h+th+dy+.5,z+.5+dz),new THREE.Color(c[0],c[1],c[2]));t.leaves.push(id);t.lpos.push([x+.5+dx,h+th+dy+.5,z+.5+dz]);};
+    const cc=new THREE.Color(c[0],c[1],c[2]),id=t.lp.add(mat4(x+.5+dx,h+th+dy+.5,z+.5+dz),cc);t.lcol.push(cc);t.leaves.push(id);t.lpos.push([x+.5+dx,h+th+dy+.5,z+.5+dz]);};
   for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){if(Math.abs(dx)===2&&Math.abs(dz)===2)continue;if(!dx&&!dz)continue;addLeaf(dx,-1,dz);}
   for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)addLeaf(dx,0,dz);
   for(const [dx,dz] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]])addLeaf(dx,1,dz);
   t.shown=t.leaves.length;t.vis=new Uint8Array(t.leaves.length).fill(1);trees.push(t);return t;
 }
-function removeTree(t){t.leaves.forEach(i=>leafPool.release(i));t.trunk.forEach(i=>(t.tp||trunkPool).release(i));OBm.delete(kk(t.x,t.z));}
+function swapLeaves(t,to){const from=t.lp;for(let k=0;k<t.leaves.length;k++){from.release(t.leaves[k]);const L=t.lpos[k],id=to.add(mat4(L[0],L[1],L[2]),t.lcol[k]);if(!t.vis[k])to.hide(id);t.leaves[k]=id;}t.lp=to;}
+function removeTree(t){t.leaves.forEach(i=>t.lp.release(i));t.trunk.forEach(i=>(t.tp||trunkPool).release(i));OBm.delete(kk(t.x,t.z));}
 const STICKC=[0x6b4a2b,0x7a5632,0x5a3e22,0x86603a].map(h=>new THREE.Color(h));
 function addObstacle(type,x,z,hh,content,cid,idx){
   if(OBget(x,z)||gWet(x,z))return null;
@@ -1097,7 +1099,7 @@ function addItem(type,x,z,y,cid,idx,lvl){
     for(let k=0;k<3+L;k++){const a=k/(3+L)*6.283;const sp=ES(.06,.06,.06,new THREE.MeshBasicMaterial({color:k%2?0xffffff:ec}),Math.cos(a)*.8,.15*Math.sin(k*2.1),Math.sin(a)*.8);if(type==='rainbow'&&!(k%2))RBM.push(sp.material);}
     const beam=new THREE.Mesh(new THREE.CylinderGeometry(.22+.12*(L-1),.22+.12*(L-1),22,6,1,true),new THREE.MeshBasicMaterial({color:ec,transparent:true,opacity:.28+.1*(L-1),depthWrite:false,side:THREE.DoubleSide,fog:false}));beam.position.y=10.5;g.add(beam);if(type==='rainbow')RBM.push(beam.material);
     const ring=new THREE.Mesh(new THREE.RingGeometry(.6,.78,20),new THREE.MeshBasicMaterial({color:ec,transparent:true,opacity:.5,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=-.5;g.add(ring);if(type==='rainbow')RBM.push(ring.material);by+=.2;it_rb=RBM;}
-  addOutlines(g,.12);
+  addOutlines(g,.12);freezeKids(g);
   g.position.set(x,by,z);scene.add(g);
   const it={type,x,y:by,z,g,t:Math.random()*6,sub:isWetAt(x,z),dead:false,cid,idx,lvl:lvl||1};if(type==='rainbow')it.rb=it_rb;items.push(it);return it;
 }
@@ -1217,6 +1219,8 @@ function changeForm(f,force){
 /* ===================== 동물(적) ===================== */
 const geoCache={};
 const shr=g=>{g.userData.shared=1;return g;};
+function freezeKids(o,dyn){for(const c of o.children){if(!(dyn&&dyn.has(c))){c.updateMatrix();c.matrixAutoUpdate=false;}freezeKids(c,dyn);}}
+function showIn(o,v){if(v){if(!o.parent)scene.add(o);}else if(o.parent)o.parent.remove(o);}
 function disposeObj(root){root.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&!o.geometry.userData.shared)o.geometry.dispose();});}
 const bg=(w,h,d)=>{const k=w+','+h+','+d;const mn=Math.min(w,h,d);return geoCache[k]||(geoCache[k]=shr(roundBox(w,h,d,Math.min(.1,mn*.32),mn<.2?2:4)));};
 /* ===================== 동화 캐릭터 몬스터 (둥글둥글 치비 스타일) ===================== */
@@ -1644,7 +1648,7 @@ function nextSite(t){const l=(P.essLv[t]||0)+1;if(l>5)return null;return {s:l===
 function spawnEnemy(kind,x,z,home,spo){
   const sp=spo||SP[kind],b=sp.build(),g=b.g;
   mergeDyn(b.legs,b.arms);mergeStatic(g,true);
-  const s=(sp.sc||1)*(sp.tier===0?.9:1);g.scale.setScalar(s);const outs=addOutlines(g,.1);scene.add(g);
+  const s=(sp.sc||1)*(sp.tier===0?.9:1);g.scale.setScalar(s);const outs=addOutlines(g,.1);freezeKids(g,new Set([...(b.legs||[]),...(b.arms||[])]));scene.add(g);
   const dist=Math.hypot(x,z),boss=sp.tier===2,lv=1+Math.floor(dist/30)+(dist>=40&&!boss&&h01(Math.floor(x),Math.floor(z),7)<.3?1:0),hpM=1+.3*(lv-1),dmgM=1+.16*(lv-1);
   const e={kind,sp,lv,dmg:Math.round(sp.dmg*dmgM*2)/2,x,z,y:groundTop(x,z,sp.r),vy:0,kx:0,kz:0,yaw:rand(0,6.28),hp:Math.round(sp.hp*hpM),maxHp:Math.round(sp.hp*hpM),r:sp.r,g,mats:Object.values(b.mats),legs:b.legs,arms:b.arms||null,outs,olv:true,blob:makeBlob(),
     state:'idle',stT:0,wt:rand(0,2),wdx:0,wdz:0,cd:rand(0,1),hurtT:0,spinT:0,burn:0,hx:x,hz:z,wander:sp.tier===2?3:9,leash:sp.tier===2?24:20,onGround:false,t:rand(0,9),anim:0,
@@ -1971,7 +1975,7 @@ function updateSaveInfo(){
 function toggleMenu(force){
   if(!started||P.dead||$('title').classList.contains('show'))return;
   paused=force!==undefined?force:!paused;$('menu').classList.toggle('show',paused);
-  if(paused){updateSaveInfo();setMenuMsg('');}else canvas.focus();
+  if(paused){updateSaveInfo();setMenuMsg('');const ri=renderer.info.render;$('perfInfo').textContent='⚙ 약 '+Math.round(1000/Math.max(8,DRS.ema))+'fps · 해상도 '+Math.round(curPR/DPR*100)+'% · 그리기 '+ri.calls+'회 · 삼각형 '+Math.round(ri.triangles/1000)+'k';}else canvas.focus();
 }
 $('tl').addEventListener('pointerdown',e=>{if(document.body.classList.contains('touch')){e.stopPropagation();$('tl').classList.toggle('open');}});
 $('menuBtn').addEventListener('pointerdown',e=>{e.stopPropagation();toggleMenu();});
@@ -2675,6 +2679,7 @@ function buildVillageAt(S){
     V.npcs[id]={id,g:b.g,head:b.head,arms:b.arms,x:X+N.dx,z:Z+N.dz,y:Y,yaw:Math.PI,tag,mk:tag.firstChild,t:Math.random()*6};}
   for(const [cx,cz,top] of V.cols)OBm.set(kk(cx,cz),{tree:true,top,dead:false,solid:true,vil:true});
   mergeStatic(G);
+  {const dyn=new Set([V.well.userData.water]);for(const id in V.npcs){const n=V.npcs[id];dyn.add(n.g);dyn.add(n.head);n.arms.forEach(x=>dyn.add(x));}freezeKids(G,dyn);}
   return V;}
 let vilT=0,curV=undefined,nearT=null,talkId=null,talkV=null,vlg=0;
 function ensureVillages(){
@@ -3052,7 +3057,7 @@ function updateWorld(dt){
   updateVillage(dt);
   // 아이템 애니
   for(let i=items.length-1;i>=0;i--){const it=items[i];if(it.dead){items.splice(i,1);continue;}
-    it.t+=dt;const far=(it.x-P.x)**2+(it.z-P.z)**2>(ESS[it.type]?9000:2200);it.g.visible=!far;if(far)continue;
+    it.t+=dt;const far=(it.x-P.x)**2+(it.z-P.z)**2>(ESS[it.type]?9000:2200);showIn(it.g,!far);if(far)continue;
     it.g.position.set(it.x,it.y+Math.sin(it.t*2.5)*.12,it.z);it.g.rotation.y+=dt*(ESS[it.type]?1.2:2.2);
     if(it.rb){rbColor(performance.now()/1000,_rbA);ESS.rainbow.c=_rbA.getHex();for(const m of it.rb){m.color.copy(_rbA);if(m.emissive)m.emissive.copy(_rbA);}}
     if(ESS[it.type]&&Math.random()<dt*6)emit(it.x+rand(-.4,.4),it.y,it.z+rand(-.4,.4),1,ESS[it.type].c,{spd:.2,up:1.5,life:.9,size:.14,grav:0});}
@@ -3070,11 +3075,13 @@ function updateWorld(dt){
       if(f.fuel>.3&&Math.random()<dt*6)emit(f.x,f.y+.8,f.z,1,0xff9a1c,{spd:.2,up:1.8,life:.8,size:.14,grav:0});}
     else{f.life-=dt;animFlame(f.fl,P.t,f.x);f.fl.scale.setScalar(clamp(f.life/3,.15,.7));if(Math.random()<dt*8)emit(f.x,f.y+.4,f.z,1,0xff7a1c,{spd:.2,up:1.6,life:.6,size:.14,grav:0});
       if(f.life<=0){scene.remove(f.g);fires.splice(i,1);continue;}}
-    f.g.visible=(f.x-P.x)**2+(f.z-P.z)**2<4000;}
-  {const lim=scene.fog.far+30;for(const pl of [leafPool,trunkPool,cactusPool,cratePool,stickPool])pl.cull(P.x,P.z,lim);}
+    showIn(f.g,(f.x-P.x)**2+(f.z-P.z)**2<4000);}
+  {const lim=scene.fog.far+24;for(const pl of [leafPool,leafFar,trunkPool,cactusPool,cratePool,stickPool])pl.cull(P.x,P.z,lim);}
   // 나뭇잎 재생 / 표시 (+ 카메라를 가리는 잎은 숨김)
   const cx=camera.position.x,cy=camera.position.y,cz=camera.position.z,sx=P.x-cx,sy=P.y+.6-cy,sz=P.z-cz,sl=sx*sx+sy*sy+sz*sz;
+  let swp=0;
   for(const t of trees){
+    if(t.leaves.length&&swp<5){const d2=(t.x-P.x)**2+(t.z-P.z)**2;if(t.lp===leafPool&&d2>900){swapLeaves(t,leafFar);swp++;}else if(t.lp===leafFar&&d2<576){swapLeaves(t,leafPool);swp++;}}
     if(t.charge<t.max)t.charge=Math.min(t.max,t.charge+dt*.9);
     const want=Math.ceil(t.leaves.length*clamp(t.charge/t.max,0,1));
     const nearP=(t.x-P.x)**2+(t.z-P.z)**2<110;
@@ -3083,11 +3090,11 @@ function updateWorld(dt){
     for(let k=0;k<t.leaves.length;k++){let v=k<want;
       if(v&&nearP){const L=t.lpos[k];let u=((L[0]-cx)*sx+(L[1]-cy)*sy+(L[2]-cz)*sz)/sl;
         if(u>.02&&u<1.0){const dx=cx+sx*u-L[0],dy=cy+sy*u-L[1],dz=cz+sz*u-L[2];if(dx*dx+dy*dy+dz*dz<2.6&&L[1]>P.y+.8)v=false;}}
-      if((v?1:0)!==t.vis[k]){t.vis[k]=v?1:0;if(v)leafPool.show(t.leaves[k]);else leafPool.hide(t.leaves[k]);}}
+      if((v?1:0)!==t.vis[k]){t.vis[k]=v?1:0;if(v)t.lp.show(t.leaves[k]);else t.lp.hide(t.leaves[k]);}}
     t.near=nearP;}
   // 적
   for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];if(e.dead){enemies.splice(i,1);continue;}
-    const d2=(e.x-P.x)**2+(e.z-P.z)**2;const near=d2<1900||e.state!=='idle';e.g.visible=near;e.blob.visible=near;
+    const d2=(e.x-P.x)**2+(e.z-P.z)**2;const near=d2<1900||e.state!=='idle';e.nr=near;showIn(e.blob,near);if(!e.outs)showIn(e.g,near);
     if(d2<1300||e.state!=='idle')updateEnemy(e,dt);}
   tickMidBoss(dt);updateProjs(dt);updateSlides(dt);
   // 구름 / 바닥 / 물 흐름 (플레이어를 따라다녀요)
@@ -3139,7 +3146,7 @@ function rebuildMini(){
   mbg.putImageData(miniImg,0,0);
 }
 function drawMini(dt){
-  miniT-=dt;if(miniT<=0){miniT=.12;rebuildMini();}
+  miniT-=dt;if(miniT<=0){miniT=LOWQ?.35:.2;rebuildMini();}
   const S=miniCv.width/MW;mg.imageSmoothingEnabled=false;
   const ox=(Math.floor(P.x)-MW/2-mx0)*S;  // 재빌드 이후 이동분 보정
   mg.drawImage(miniBase,-ox,-(Math.floor(P.z)-MW/2-mz0)*S,miniCv.width,miniCv.height);
@@ -3474,8 +3481,8 @@ function frame(now){
   skyDome.position.copy(camera.position);renderEnv(now);
   updateFairy(now/1000,dt);
   if(LOWQ){const c=[];for(const e of enemies){if(!e.outs)continue;e.dd=Math.hypot(e.x-P.x,e.z-P.z);c.push(e);}
-    c.sort((a,b)=>a.dd-b.dd);let k=0;for(const e of c){const big=e.sp.tier===2||e.mid||e.alpha;const vis=big?e.dd<48:(k<9&&e.dd<36);if(vis&&!big)k++;e.g.visible=vis;const near=vis&&e.dd<(big?24:15);if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}}
-  else for(const e of enemies){if(!e.outs)continue;const dd=Math.hypot(e.x-P.x,e.z-P.z);e.g.visible=dd<54;const near=dd<30;if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}
+    c.sort((a,b)=>a.dd-b.dd);let k=0;for(const e of c){const big=e.sp.tier===2||e.mid||e.alpha;const vis=big?e.dd<48:(k<9&&e.dd<36);if(vis&&!big)k++;showIn(e.g,vis);const near=vis&&e.dd<(big?24:15);if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}}
+  else for(const e of enemies){if(!e.outs)continue;const dd=Math.hypot(e.x-P.x,e.z-P.z);showIn(e.g,dd<54);const near=dd<30;if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}
   renderer.render(scene,camera);
 }
 applyFormVisual('basic');refreshQuest();refreshXp();applyEnvVisual();
