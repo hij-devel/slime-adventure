@@ -280,8 +280,9 @@ html,body{background:#f1dff0}
 body.touch #talkBtn{bottom:auto;top:56%;font-size:15px}
 #wui .npcTag{position:absolute;transform:translate(-50%,-100%);text-align:center;pointer-events:none;white-space:nowrap;color:#fff;font-size:12px;font-weight:bold;text-shadow:0 1px 0 #000,0 0 4px #000}
 #wui .npcTag .nm{background:rgba(110,70,160,.78);border:1.5px solid #ffe7b4;border-radius:10px;padding:1px 8px}
-#wui .npcTag .mk{font-size:22px;line-height:22px;animation:mkb 1s ease-in-out infinite}
-#wui .npcTag .mk.active{opacity:.85;font-size:16px;animation:none}
+#wui .npcTag .mk{width:24px;height:24px;margin:0 auto 2px;border-radius:50%;border:2px solid #fff;background:#ffd23f;color:#5a3a00;font-size:16px;font-weight:900;line-height:20px;text-align:center;text-shadow:none;box-shadow:0 2px 6px #0008;animation:mkb 1s ease-in-out infinite}
+#wui .npcTag .mk.ready{background:#6fe08a;color:#07421a}
+#wui .npcTag .mk.active{display:none}
 @keyframes mkb{50%{transform:translateY(-5px)}}
 .npcHead{display:flex;gap:10px;align-items:center;margin:4px 0 8px}
 .npcFace{font-size:34px;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c,#fff);border:3px solid #ffe7b4;flex:none}
@@ -335,7 +336,7 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.46</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.47</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -688,6 +689,8 @@ const hash2=(x,z)=>{let h=Math.imul(x*374761393+z*668265263,1274126177);h^=h>>>1
 const ENV={tod:.375,slow:1,fireMul:1,hint:'',pt:0};
 const W={type:'clear',left:80,k:0,loc:1,cover:0};
 const nightStash=[];
+const NOCT=new Set(['wolf','direwolf','lynx','leopard','raccoon','badger','skunk','fennec','hedgehog','scorpion','scorpking','snake','snakeking']);
+const nightKeep=sp=>!!(sp.el||sp.boss||sp.alpha||NOCT.has(sp.kind)||(SP[sp.kind]&&(SP[sp.kind].tier===2||SP[sp.kind].ghost)));
 const isNightNow=()=>{const hh=ENV.tod*24;return hh>=19.5||hh<5.5;};
 ENV.night=false;
 const SNOWU={uSnow:{value:0}};
@@ -909,7 +912,7 @@ if(L&&Math.hypot(x-L.x,z-L.z)<9)return false;if(NK&&Math.hypot(x-NK.x,z-NK.z)<5)
   // 나무
   for(let x=x0;x<x0+CS;x++)for(let z=z0;z<z0+CS;z++){
     const r1=R(),r2=R();const nf=nF(x*.09,z*.09),ty=gT(x,z);
-    const p=ty===4?.0056:ty===5?(gH(x,z)<14?.0154:.0):nf>.75?.0375:nf>.6?.0525:.0025;if(r1>p)continue;
+    const p=ty===4?.0028:ty===5?(gH(x,z)<14?.0077:.0):nf>.75?.0188:nf>.6?.0263:.00125;if(r1>p)continue;
     if(!ok(x,z)||(ty!==0&&ty!==4&&ty!==5))continue;
     let near=false;for(let dx=-1;dx<=1&&!near;dx++)for(let dz=-1;dz<=1;dz++)if(occ.has(K(x+dx,z+dz))){near=true;break;}
     if(near)continue;S.trees.push({x,z,th:ty===4?2+Math.floor(r2*3):3+Math.floor(r2*3),kind:ty===4?'cactus':ty===5?'pine':'tree'});occ.add(K(x,z));
@@ -967,7 +970,7 @@ function loadChunk(cx,cz){
   S.camps.forEach(sp=>addCampfire(sp.x,sp.z,key));
   chunkLamp(cx,cz,key);
   S.items.forEach((sp,i)=>{if(sp.type!=='rainbow'&&D&&D.it.includes(i))return;if(ESS[sp.type]&&(P.essLv[sp.type]||0)>=(sp.lvl||1))return;addItem(sp.type,sp.x,sp.z,sp.y,key,i,sp.lvl);});
-  S.enemies.forEach((sp,i)=>{if(D&&D.en.includes(i))return;if(holdArena(sp,i,key))return;if(ENV.night&&!sp.el&&!sp.boss){nightStash.push({sp,i,key});return;}spawnSpecEnemy(sp,i,key);});
+  S.enemies.forEach((sp,i)=>{if(D&&D.en.includes(i))return;if(holdArena(sp,i,key))return;if(ENV.night&&!nightKeep(sp)){nightStash.push({sp,i,key});return;}spawnSpecEnemy(sp,i,key);});
 }
 function spawnSpecEnemy(sp,i,key){const e=spawnEnemy(sp.kind,sp.x,sp.z,undefined,sp.alpha?SP.alphawolf:undefined);if(sp.el){setElem(e,sp.el);e.guard=true;}e.cid=key;e.idx=i;e.spec=sp;if(sp.pack)e.pack=sp.pack;if(sp.alpha){e.alpha=true;e.showHp=0;}if(sp.boss){e.boss=true;e.lair=sp.lair;}return e;}
 function unloadChunk(key){
@@ -2149,7 +2152,7 @@ function renderQuest(){
   const ready=P.quests.filter(q=>q.ready),going=P.quests.filter(q=>!q.ready);
   if(ready.length){h+='<div class="qsec">✅ 달성한 의뢰 — [완료]를 눌러 보상 받기</div>'+ready.map(card).join('');}
   if(going.length){h+='<div class="qsec">⚔️ 진행 중인 의뢰</div>'+going.map(card).join('');}
-  if(!tot)h='<div class="qempty">진행 중인 의뢰가 없어요.<br>🏘️ 마을의 NPC(❗)에게 말을 걸어<br>새 의뢰를 받아보세요!</div>';
+  if(!tot)h='<div class="qempty">진행 중인 의뢰가 없어요.<br>🏘️ 머리 위에 Q가 뜬 마을 NPC에게 말을 걸어<br>새 의뢰를 받아보세요!</div>';
   $('questBody').innerHTML=h;}
 function questClick(e){
   const dn=e.target.closest('[data-qdone]');if(dn){const q=P.quests[+dn.dataset.qdone];if(q&&q.ready)finishQuest(q);return;}
@@ -2736,7 +2739,7 @@ function updateVillageTags(){
     if(!show||d>32){n.tag.style.display='none';continue;}
     const p=proj(n.x,n.y+2.15,n.z);if(!p.ok){n.tag.style.display='none';continue;}
     n.tag.style.display='block';n.tag.style.translate=p.x+'px '+p.y+'px';
-    const s=npcState(id,V.key);const mk=s==='ready'?'❓':s==='offer'?'❗':'💬';
+    const s=npcState(id,V.key);const mk=s==='active'?'':'Q';
     if(n.mk.dataset.s!==s){n.mk.dataset.s=s;n.mk.textContent=mk;n.mk.className='mk '+s;}}
 }
 /* ----- 대화 / 의뢰 / 워프 UI ----- */
@@ -2883,13 +2886,20 @@ function updatePlayer(dt){
     if(jumpHeld&&P.onGround&&!P.atk){P.vy=9.6;P.onGround=false;P.squash=-.2;sfx('jump');}
     else if(jPress&&!P.onGround&&!P.air2&&P.form==='basic'&&!P.atk){P.vy=12.6;P.air2=true;P.squash=-.25;sfx('jump');emit(P.x,P.y+.1,P.z,14,0xcfeaff,{spd:2.4,up:.4,life:.45,size:.2,grav:0});}
     const crate=pushable(mvx,mvz,dt);
-    const need=moveH(P,mvx,mvz,dt,P.r,P.form==='water'||P.form==='rainbow',true);
+    const need=moveH(P,mvx,mvz,dt,P.r,P.form==='water'||P.form==='rainbow'||(P.form==='basic'&&!P.onGround&&P.y>WL-.05),true);
     if(crate){if(pushO===crate.o)pushT+=dt;else{pushO=crate.o;pushT=0;if(!pushHint){pushHint=true;toast('📦 기본 슬라임으로 상자를 계속 밀면 밀려나요!',3.2);}}
       P.squash=Math.max(P.squash,.12);
       if(pushT>=.3){pushT=0;tryPushCrate(crate.o,crate.sx,crate.sz);}}
     else{pushO=null;pushT=0;}
     if(need&&P.onGround&&P.moving&&!crate){P.vy=8.8;P.onGround=false;}
     moveV(P,dt,true);
+    if(P.form==='basic'){
+      if(P.onGround&&!isWetAt(P.x,P.z)&&!P.inWater){P.sx=P.x;P.sy=P.y;P.sz=P.z;}
+      else if(isWetAt(P.x,P.z)&&P.y<WL-.05&&P.sx!==undefined){
+        emit(P.x,WL,P.z,22,0x9fd6ff,{spd:3,up:4.5,life:.7,size:.26});sfx('hurt');
+        P.x=P.sx;P.y=P.sy;P.z=P.sz;P.vy=0;P.kx=P.kz=0;P.onGround=true;P.invuln=Math.max(P.invuln,1);
+        floatText('💦',P.x,P.y+1.2,P.z,'#9fd6ff');toast('💦 물에 빠졌어요! 점프(두 번 점프)로 건너가야 해요',2.4);}
+    }
   }
   if(P.vy>14)P.vy=14;if(P.vy<-30)P.vy=-30;
   if(!wasSwim&&P.inWater){emit(P.x,WL,P.z,18,0x9fd6ff,{spd:3,up:4,life:.6,size:.24});}
@@ -3007,7 +3017,7 @@ function arenaTick(dt){if(!arenaHold.length)return;arenaT-=dt;if(arenaT>0)return
   for(let k=arenaHold.length-1;k>=0;k--){const h=arenaHold[k];if(!chunks.has(h.key)){arenaHold.splice(k,1);continue;}
     const D=deltas[h.key];if(D&&D.en.includes(h.i)){arenaHold.splice(k,1);continue;}
     if(Math.hypot(h.sp.x-P.x,h.sp.z-P.z)<20)continue;arenaHold.splice(k,1);
-    if(ENV.night&&!h.sp.el&&!h.sp.boss){nightStash.push(h);continue;}
+    if(ENV.night&&!nightKeep(h.sp)){nightStash.push(h);continue;}
     const e=spawnSpecEnemy(h.sp,h.i,h.key);emit(e.x,e.y+.5,e.z,8,0xffffff,{spd:1.6,up:1.8,life:.5,size:.2});}}
 function dropWall(w){fadeWalls.push({w,t:0});}
 function cancelMid(){
@@ -3332,7 +3342,7 @@ function newWeather(announce){const prev=W.type;W.type=pickWeather(prev);W.k=0;W
 function poof(e){emit(e.x,e.y+e.sp.h*.5,e.z,14,e.sp.ghost?0xdfe6ff:0xffffff,{spd:2.4,up:2.2,life:.7,size:.28,grav:-1});}
 function onNightChange(night){
   if(night){
-    for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];if(e.dead||!e.spec||e.guard||e.boss||e.mid||e.sp.ghost||(midBoss&&midBoss.inside.has(e)))continue;
+    for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];if(e.dead||!e.spec||e.guard||e.boss||e.mid||e.sp.ghost||nightKeep(e.spec)||(midBoss&&midBoss.inside.has(e)))continue;
       nightStash.push({sp:e.spec,i:e.idx,key:e.cid});poof(e);removeEnemy(e);enemies.splice(i,1);}
     ENV.gT=0;
   }else{
@@ -3415,7 +3425,7 @@ function updateEnv(dt){
     if(!W.warnedW){W.warnedW=true;toast('💧 물 슬라임은 빗속에서 체력이 조금씩 회복돼요',3.5);}
   }
   const hr=ENV.tod*24,ph=hr>=5.5&&hr<7.5?'dawn':hr>=7.5&&hr<17?'day':hr>=17&&hr<19.5?'dusk':'night';
-  if(lastPhase&&ph!==lastPhase){if(ph==='dawn')toast('🌅 해가 떠올라요',2.5);else if(ph==='dusk')toast('🌇 해가 지고 있어요',2.5);else if(ph==='night')toast('🌙 밤이 되었어요! 일반 몬스터는 사라지고 유령이 나타나요 · Z: 침대에서 잠자기',5);}
+  if(lastPhase&&ph!==lastPhase){if(ph==='dawn')toast('🌅 해가 떠올라요',2.5);else if(ph==='dusk')toast('🌇 해가 지고 있어요',2.5);else if(ph==='night')toast('🌙 밤이 되었어요! 보스·야행성 몬스터만 남고 유령이 나타나요 · Z: 침대에서 잠자기',5);}
   lastPhase=ph;
   {const nt=isNightNow();if(nt!==ENV.night){ENV.night=nt;onNightChange(nt);}}
   updateGhosts(dt);
@@ -3482,9 +3492,9 @@ function frame(now){
   updateCamera(dt);updateUI(dt);
   skyDome.position.copy(camera.position);renderEnv(now);
   updateFairy(now/1000,dt);
-  if(LOWQ){const c=[];for(const e of enemies){if(!e.outs)continue;e.dd=Math.hypot(e.x-P.x,e.z-P.z);c.push(e);}
-    c.sort((a,b)=>a.dd-b.dd);let k=0;for(const e of c){const big=e.sp.tier===2||e.mid||e.alpha;const vis=big?e.dd<48:(k<9&&e.dd<36);if(vis&&!big)k++;showIn(e.g,vis);const near=vis&&e.dd<(big?24:15);if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}}
-  else for(const e of enemies){if(!e.outs)continue;const dd=Math.hypot(e.x-P.x,e.z-P.z);showIn(e.g,dd<54);const near=dd<30;if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}
+  if(LOWQ){const c=[];for(const e of enemies){if(!e.outs||e.dead)continue;e.dd=Math.hypot(e.x-P.x,e.z-P.z);c.push(e);}
+    c.sort((a,b)=>a.dd-b.dd);let k=0;for(const e of c){if(e.dead)continue;const big=e.sp.tier===2||e.mid||e.alpha;const vis=big?e.dd<48:(k<9&&e.dd<36);if(vis&&!big)k++;showIn(e.g,vis);const near=vis&&e.dd<(big?24:15);if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}}
+  else for(const e of enemies){if(!e.outs||e.dead)continue;const dd=Math.hypot(e.x-P.x,e.z-P.z);showIn(e.g,dd<54);const near=dd<30;if(near!==e.olv){e.olv=near;for(const o of e.outs)o.visible=near;}}
   renderer.render(scene,camera);
 }
 applyFormVisual('basic');refreshQuest();refreshXp();applyEnvVisual();
@@ -3554,7 +3564,7 @@ $('reBtn').addEventListener('click',()=>{respawn();canvas.focus();});
 $('contBtn').addEventListener('click',()=>{$('win').classList.remove('show');});
 requestAnimationFrame(frame);
 // 디버그/테스트용
-window.__game={items,fires,lamps,trees,obstacles,chunks,deltas,buildNpc,vLay,qDef,qScore,DIFN,camera,terrainMat,OL_MAT,persona,personaIdx,finishQuest,startRbTemp,endRbTemp,makeSave,warpCost,IT,dk,qVil,applySave,get mapCx(){return mapCx;},get mapCz(){return mapCz;},projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
+window.__game={gWet,items,fires,lamps,trees,obstacles,chunks,deltas,buildNpc,vLay,qDef,qScore,DIFN,camera,terrainMat,OL_MAT,persona,personaIdx,finishQuest,startRbTemp,endRbTemp,makeSave,warpCost,IT,dk,qVil,applySave,get mapCx(){return mapCx;},get mapCz(){return mapCz;},projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
   start:()=>$('startBtn').click(),ENV,W,SLP,nightStash,startSleep,updateSleep,spawnGhost,onNightChange,isNightNow,updateEnv,newWeather,openMap,askWarp,confirmWarp,warpCost,get mapPins(){return mapPins;},rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,lamps,updateProjs,inStartZone,SAFE_R,STARTV,START_GATE,get startG(){return startG;},arenaHold,holdArena,warpDest,spawnMidBoss,tickMidBoss,gH,topGround,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
 })();
 </script>
