@@ -336,7 +336,7 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.51</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.52</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -409,7 +409,7 @@ body.touch .btn::after{display:none}
   <div id="warpBody"></div><button class="btn sm gray" id="warpClose" type="button">닫기 (Esc)</button></div></div>
 <div id="menu" class="ov"><div class="card panel">
   <h1 style="font-size:34px">⏸ 일시정지</h1>
-  <p id="saveInfo"></p><p id="perfInfo" style="font-size:12px;opacity:.75;margin:2px 0 6px"></p>
+  <p id="worldNo" style="font-size:16px;font-weight:bold;margin:2px 0 4px;color:#ffe9a6"></p><p id="saveInfo"></p><p id="perfInfo" style="font-size:12px;opacity:.75;margin:2px 0 6px"></p>
   <div class="row"><button class="btn sm gray" id="mQual" type="button">🎨 그래픽: 자동</button></div>
   <div class="row"><button class="btn sm" id="mSave">💾 저장</button><button class="btn sm blue" id="mLoad">📂 불러오기</button></div>
   <p id="menuMsg"></p>
@@ -2019,7 +2019,7 @@ function updateSaveInfo(){
 function toggleMenu(force){
   if(!started||P.dead||$('title').classList.contains('show'))return;
   paused=force!==undefined?force:!paused;$('menu').classList.toggle('show',paused);
-  if(paused){updateSaveInfo();setMenuMsg('');const ri=renderer.info.render;$('perfInfo').innerHTML='⚙ 약 '+Math.round(1000/Math.max(8,DRS.ema))+'fps · 해상도 '+Math.round(curPR/DPR*100)+'% · 그리기 '+ri.calls+'회 · 삼각형 '+Math.round(ri.triangles/1000)+'k<br>🌍 월드 번호 '+WSEED+'<br>그래픽 '+(LOWQ?'낮음':'높음')+(IGPU?'(내장 감지)':'')+' · GPU: '+String(window.__gpu||'?').replace(/ANGLE \(|\)$/g,'').slice(0,70);}else canvas.focus();
+  if(paused){$('worldNo').textContent='🌍 월드 번호 '+WSEED;updateSaveInfo();setMenuMsg('');const ri=renderer.info.render;$('perfInfo').innerHTML='⚙ 약 '+Math.round(1000/Math.max(8,DRS.ema))+'fps · 해상도 '+Math.round(curPR/DPR*100)+'% · 그리기 '+ri.calls+'회 · 삼각형 '+Math.round(ri.triangles/1000)+'k<br>그래픽 '+(LOWQ?'낮음':'높음')+(IGPU?'(내장 감지)':'')+' · GPU: '+String(window.__gpu||'?').replace(/ANGLE \(|\)$/g,'').slice(0,70);}else canvas.focus();
 }
 $('tl').addEventListener('pointerdown',e=>{if(document.body.classList.contains('touch')){e.stopPropagation();$('tl').classList.toggle('open');}});
 $('menuBtn').addEventListener('pointerdown',e=>{e.stopPropagation();toggleMenu();});
@@ -2030,7 +2030,7 @@ $('mLoad').addEventListener('click',async()=>{
   const s=readSave();if(!s){setMenuMsg('불러올 저장이 없어요.');return;}applySave(s);toggleMenu(false);toast('📂 불러왔어요!');});
 let newArm=0;
 $('mNew').addEventListener('click',()=>{const now=Date.now();if(now-newArm>3500){newArm=now;$('mNew').textContent='정말 새로 시작? 한 번 더 누르세요';return;}
-  newArm=0;$('mNew').textContent='새 게임';newGame();toggleMenu(false);toast('새 모험을 시작해요!');});
+  newArm=0;$('mNew').textContent='새 게임';newGame();toggleMenu(false);toast('새 모험을 시작해요! 🌍 월드 번호 '+WSEED,4);});
 
 /* ===================== 돈 / 퀘스트 / 가방 / 상점 ===================== */
 Object.assign(P,{qs:['apple','potS','potL'],gold:0,bag:{apple:0,potS:0,potL:0,atk:0,def:0},upg:{fang:0,shell:0,boots:0},buffs:{atk:0,def:0},quests:[],qNext:0,qDone:0,vq:{met:false,vis:['0,0'],done:{elder:0,baker:0,hunter:0,kid:0,merchant:0}}});
