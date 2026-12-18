@@ -335,7 +335,7 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.44</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.45</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -426,7 +426,8 @@ if (!window.THREE) { document.body.insertAdjacentHTML('beforeend','<div style="p
 const CS = 16, WL = 3, GRAV = 30, REG = 64;
 const QSET=(()=>{let v='auto';try{v=new URLSearchParams(location.search).get('q')||localStorage.getItem('slimeQ')||'auto';}catch(_){}return v;})();
 const TOUCHDEV=('ontouchstart' in window)||(matchMedia&&matchMedia('(pointer:coarse)').matches);
-const LOWQ=QSET==='low'||(QSET!=='high'&&(TOUCHDEV||(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4));
+const IGPU=(()=>{try{const c=document.createElement('canvas'),g=c.getContext('webgl')||c.getContext('experimental-webgl');if(!g)return false;const x=g.getExtension('WEBGL_debug_renderer_info');const r=String(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER));const ls=g.getExtension('WEBGL_lose_context');if(ls)ls.loseContext();return /Intel|UHD|Iris|HD Graphics|Radeon\(TM\) Graphics|Radeon Graphics|Vega|Mali|Adreno|PowerVR|SwiftShader|llvmpipe|Microsoft Basic/i.test(r)&&!/RTX|GTX|Arc A|RX \d/i.test(r);}catch(_){return false;}})();
+const LOWQ=QSET==='low'||(QSET!=='high'&&(TOUCHDEV||IGPU||(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4));
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp = (a,b,t)=>a+(b-a)*t;
 const rand = (a,b)=>a+Math.random()*(b-a);
@@ -628,7 +629,7 @@ SITES.guards=[{kind:'pig',...findDry(SITES.fire.x+3,SITES.fire.z+1,5)},{kind:'ra
 /* ===================== 렌더러 / 씬 ===================== */
 const canvas=$('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!LOWQ&&(window.devicePixelRatio||1)<1.5,powerPreference:'high-performance'});
-const DPR=window.devicePixelRatio||1,PR_MAX=LOWQ?Math.min(DPR,1.5):Math.min(DPR,1.5),PR_MIN=LOWQ?.7:.6;let curPR=LOWQ?Math.min(DPR,1):Math.min(PR_MAX,1.25);
+const DPR=window.devicePixelRatio||1,PR_MAX=LOWQ?Math.min(DPR,1.5):Math.min(DPR,1.5),PR_MIN=LOWQ?.5:.6;let curPR=LOWQ?Math.min(DPR,IGPU?.8:1):Math.min(PR_MAX,1.25);
 renderer.setPixelRatio(curPR);
 const scene=new THREE.Scene();
 const SKY=0xf1dff0;   // 지평선 안개색 (연한 복숭아빛 라벤더)
