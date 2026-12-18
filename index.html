@@ -336,7 +336,7 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.50</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.51</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -470,8 +470,10 @@ function addOutlines(g,minSize){
   return outs;
 }
 const smooth = t=>t*t*(3-2*t);
+let WSEED=(()=>{try{const q=new URLSearchParams(location.search).get('seed');if(q!==null&&q!=='')return q|0;}catch(_){}return 1+Math.floor(Math.random()*2147483000);})();
+const SDMIX=()=>Math.imul(WSEED,2246822519);
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function h01(a,b,c){let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(c|0,1442695041);h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return (h>>>0)/4294967296;}
+function h01(a,b,c){let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(c|0,1442695041)^SDMIX();h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return (h>>>0)/4294967296;}
 function makeNoise(seed){
   const r=mulberry32(seed), G=64, g=new Float32Array(G*G); for(let i=0;i<g.length;i++)g[i]=r();
   const sm=t=>t*t*(3-2*t);
@@ -484,7 +486,9 @@ const $ = id => document.getElementById(id);
 
 /* ===================== 무한 월드 (청크 방식) =====================
    지형은 좌표만으로 정해지는 함수라, 어디를 가든 같은 땅이 계속 이어져요. */
-const nA=makeNoise(11), nH=makeNoise(37), nR=makeNoise(5), nL=makeNoise(71), nW=makeNoise(91), nF=makeNoise(123), nB=makeNoise(211), nM=makeNoise(307), nD=makeNoise(409);
+let nA,nH,nR,nL,nW,nF,nB,nM,nD;
+function buildNoise(){const m=Math.imul(WSEED,2654435761);nA=makeNoise(11+m);nH=makeNoise(37+m);nR=makeNoise(5+m);nL=makeNoise(71+m);nW=makeNoise(91+m);nF=makeNoise(123+m);nB=makeNoise(211+m);nM=makeNoise(307+m);nD=makeNoise(409+m);}
+buildNoise();
 function baseF(X,Z){
   const a=nA(X*.06,Z*.06)*.55+nA(X*.13+50,Z*.13+50)*.3+nA(X*.27+9,Z*.27+9)*.15;
   const hl=clamp((nH(X*.035+3,Z*.035+7)-.45)/.55,0,1);
@@ -500,7 +504,7 @@ function biome(X,Z){
 }
 function bioHeight(f,X,Z,B){
   if(B.d>0){const dune=nD(X*.08+11,Z*.08+5)*.7+nD(X*.2,Z*.2)*.3;f=lerp(f,4.3+2.6*dune,B.d);}
-  {const pk=Math.max(0,nD(X*.05+90,Z*.05+40)-.70)/.30;if(pk>0)f+=(1-B.d)*8.5*pk*Math.sqrt(pk);}   // 곳곳의 바위산
+  {const pk=Math.max(0,nD(X*.05+90,Z*.05+40)-.70)/.30;if(pk>0)f+=(1-B.d)*8.5*pk*Math.sqrt(pk)*BIO_SM(clamp((Math.hypot(X,Z)-70)/30,0,1));}   // 곳곳의 바위산
   if(B.s>0){const ridge=1-Math.abs(2*nM(X*.04+500,Z*.04+900)-1);f+=B.s*(1.5+9*ridge*ridge);}
   if(B.v>0){const V=volInfo(X,Z);if(V){const u=clamp(V.u,0,1);let c=5+10*Math.pow(1-u,1.2)+1.2*nD(X*.15+33,Z*.15+77);if(u<.2)c-=(.2-u)*26;f=lerp(f,c,B.v);}}
   return f;
@@ -643,11 +647,14 @@ function findDry(cx,cz,rad){
     if(!gWet(x,z)&&gH(x,z)>WL){const L=lairAt(x,z);if(L&&Math.hypot(x-L.x,z-L.z)<9)continue;return {x,z};}}
   return {x:Math.round(cx),z:Math.round(cz)};
 }
-const SITES={water:findDry(20,9,10),forest:findDry(-16,26,10),fire:findDry(-56,-16,14)};
+const SITES={},SITES2={water:[],forest:[],fire:[]};
 const mk2=(deg,r)=>{const x=Math.round(Math.cos(deg*Math.PI/180)*r),z=Math.round(Math.sin(deg*Math.PI/180)*r),st=findDry(x,z,16);
   st.guards=[0,1,2,3].map(k=>{const a=k*1.57+.4;return findDry(Math.round(st.x+Math.cos(a)*4),Math.round(st.z+Math.sin(a)*4),4);});return st;};
-const SITES2={water:[mk2(25,100),mk2(80,185),mk2(150,290),mk2(330,380)],forest:[mk2(110,105),mk2(320,190),mk2(40,300),mk2(250,390)],fire:[mk2(200,110),mk2(215,195),mk2(290,300),mk2(95,400)]};
-SITES.guards=[{kind:'pig',...findDry(SITES.fire.x+3,SITES.fire.z+1,5)},{kind:'raccoon',...findDry(SITES.fire.x-3,SITES.fire.z+3,5)}];
+function buildSites(){
+  SITES.water=findDry(20,9,10);SITES.forest=findDry(-16,26,10);SITES.fire=findDry(-56,-16,14);
+  SITES2.water=[mk2(25,100),mk2(80,185),mk2(150,290),mk2(330,380)];SITES2.forest=[mk2(110,105),mk2(320,190),mk2(40,300),mk2(250,390)];SITES2.fire=[mk2(200,110),mk2(215,195),mk2(290,300),mk2(95,400)];
+  SITES.guards=[{kind:'pig',...findDry(SITES.fire.x+3,SITES.fire.z+1,5)},{kind:'raccoon',...findDry(SITES.fire.x-3,SITES.fire.z+3,5)}];}
+buildSites();
 
 
 /* ===================== 렌더러 / 씬 ===================== */
@@ -906,7 +913,7 @@ function updateSlides(dt){
 /* ===================== 청크 내용 생성 (좌표 → 항상 같은 결과) ===================== */
 const GK={2:['deer','pig','raccoon'],3:['deer','pig','raccoon'],4:['bull','monkey','wolf','goat'],5:['bull','monkey','polar','wolf']};
 function genSpecs(cx,cz){
-  const rng=mulberry32((Math.imul(cx+1000,73856093)^Math.imul(cz+1000,19349663))>>>0),R=rng;
+  const rng=mulberry32(((Math.imul(cx+1000,73856093)^Math.imul(cz+1000,19349663))^SDMIX())>>>0),R=rng;
   const x0=cx*CS,z0=cz*CS,reg=region(Math.floor(x0/REG),Math.floor(z0/REG));
   const S={trees:[],obs:[],items:[],enemies:[],camps:[]},occ=new Set(),K=(x,z)=>x*100003+z;
   const inC=(x,z)=>x>=x0&&x<x0+CS&&z>=z0&&z<z0+CS;
@@ -1952,7 +1959,7 @@ function showWin(){$('winStat').textContent='레벨 '+P.level+' · 모은 젤리
 /* ===================== 저장 / 불러오기 ===================== */
 const SAVE_KEY='slime-adventure-save-v2';
 let lastSaved=0;
-function makeSave(){const RT=P.rbTemp;return {v:2,t:Date.now(),P:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,hp:P.hp,maxHp:P.maxHp,form:(RT&&P.form==='rainbow'&&!RT.prev.unl)?(P.unlocked[RT.prev.form]&&RT.prev.form!=='rainbow'?RT.prev.form:'basic'):P.form,unlocked:RT?Object.assign({},P.unlocked,{rainbow:RT.prev.unl}):P.unlocked,jelly:P.jelly,bosses:P.bosses,kills:P.kills,level:P.level,xp:P.xp,won:P.won,midCleared:P.midCleared,essLv:RT?Object.assign({},P.essLv,{rainbow:RT.prev.lv}):P.essLv,qs:P.qs,gold:P.gold,bag:P.bag,upg:P.upg,buffs:P.buffs,quests:P.quests,qNext:P.qNext,qDone:P.qDone,vq:P.vq,rb:P.rb,bed:P.bed,tod:ENV.tod,wt:W.type,wl:W.left},
+function makeSave(){const RT=P.rbTemp;return {v:2,sd:WSEED,t:Date.now(),P:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,hp:P.hp,maxHp:P.maxHp,form:(RT&&P.form==='rainbow'&&!RT.prev.unl)?(P.unlocked[RT.prev.form]&&RT.prev.form!=='rainbow'?RT.prev.form:'basic'):P.form,unlocked:RT?Object.assign({},P.unlocked,{rainbow:RT.prev.unl}):P.unlocked,jelly:P.jelly,bosses:P.bosses,kills:P.kills,level:P.level,xp:P.xp,won:P.won,midCleared:P.midCleared,essLv:RT?Object.assign({},P.essLv,{rainbow:RT.prev.lv}):P.essLv,qs:P.qs,gold:P.gold,bag:P.bag,upg:P.upg,buffs:P.buffs,quests:P.quests,qNext:P.qNext,qDone:P.qDone,vq:P.vq,rb:P.rb,bed:P.bed,tod:ENV.tod,wt:W.type,wl:W.left},
   deltas,defeated:[...defeated],explored:[...explored]};}
 const AUTH_KEY='slime-auth';
 let acct=null,curSlot=0,cloudInfo=null,cloudBusy=false;   // acct={token,id,nick}; curSlot 0=게스트(브라우저 저장), 1~3=계정 슬롯
@@ -1982,7 +1989,7 @@ function manualSave(){if(curSlot){setMenuMsg('저장 중…');cloudSave(true);re
   setMenuMsg(ok?'💾 저장했어요!':'⚠️ 이 환경에서는 브라우저 저장이 막혀 있어요. 로그인 슬롯을 이용해 주세요.');updateSaveInfo();}
 function applySave(s){
   if(!s||!s.P)return false;P.rbTemp=null;
-  resetWorld();for(const k in deltas)delete deltas[k];Object.assign(deltas,s.deltas||{});
+  if((s.sd|0)!==WSEED)reseed(s.sd|0);else resetWorld();for(const k in deltas)delete deltas[k];Object.assign(deltas,s.deltas||{});
   const p=s.P;Object.assign(P,{hp:p.hp,maxHp:p.maxHp,form:p.form||'basic',level:p.level||1,xp:p.xp||0,jelly:p.jelly||0,bosses:p.bosses||0,kills:p.kills||0,won:!!p.won,yaw:p.yaw||0});
   P.unlocked=Object.assign({basic:true,fire:false,water:false,forest:false,rainbow:false},p.unlocked);
   P.essLv=Object.assign({fire:0,water:0,forest:0,rainbow:0},p.essLv);for(const t of ['fire','water','forest','rainbow'])if(P.unlocked[t]&&!P.essLv[t])P.essLv[t]=1;P.rb=p.rb||null;P.bed=p.bed!==false;if(typeof p.tod==='number')ENV.tod=p.tod;ENV.night=isNightNow();nightStash.length=0;W.type=['rain','snow','wind'].includes(p.wt)?p.wt:'clear';W.left=p.wl>0?p.wl:80;W.k=W.type==='clear'?0:1;W.cover=0;
@@ -1994,8 +2001,11 @@ function applySave(s){
   syncLoad(2);P.y=groundTop(P.x,P.z,P.r)+.05;P.vy=0;cam.tx=P.x;cam.ty=P.y;cam.tz=P.z;
   applyFormVisual(P.form);refreshQuest();refreshXp();$('dead').classList.remove('show');return true;
 }
+function reseed(sd){
+  resetWorld();for(const V of [...vils.values()])disposeVillage(V);
+  WSEED=sd|0;buildNoise();regCache.clear();dataCache.clear();lastDK=-1;lastD=null;vilCache.clear();volCache.clear();volFl.clear();DIFC.clear();buildSites();}
 function newGame(){
-  for(const k in deltas)delete deltas[k];defeated.clear();explored.clear();resetWorld();
+  for(const k in deltas)delete deltas[k];defeated.clear();explored.clear();reseed(1+Math.floor(Math.random()*2147483000));
   Object.assign(P,{x:.5,z:.5,vy:0,kx:0,kz:0,yaw:-Math.PI/2,hp:12,maxHp:12,form:'basic',level:1,xp:0,won:false,jelly:0,bosses:0,kills:0,dead:false,atk:null,invuln:2});
   P.unlocked={basic:true,fire:false,water:false,forest:false,rainbow:false};P.rb=null;P.bed=true;ENV.night=false;ENV.tod=.375;W.type='clear';W.left=67;W.k=0;W.cover=0;cancelMid();P.midCleared=0;P.essLv={fire:0,water:0,forest:0,rainbow:0};resetEcon();refreshAll();
   syncLoad(2);P.y=groundTop(P.x,P.z,P.r)+.05;cam.tx=P.x;cam.ty=P.y;cam.tz=P.z;cam.yaw=-Math.PI/2;
@@ -2009,7 +2019,7 @@ function updateSaveInfo(){
 function toggleMenu(force){
   if(!started||P.dead||$('title').classList.contains('show'))return;
   paused=force!==undefined?force:!paused;$('menu').classList.toggle('show',paused);
-  if(paused){updateSaveInfo();setMenuMsg('');const ri=renderer.info.render;$('perfInfo').innerHTML='⚙ 약 '+Math.round(1000/Math.max(8,DRS.ema))+'fps · 해상도 '+Math.round(curPR/DPR*100)+'% · 그리기 '+ri.calls+'회 · 삼각형 '+Math.round(ri.triangles/1000)+'k<br>그래픽 '+(LOWQ?'낮음':'높음')+(IGPU?'(내장 감지)':'')+' · GPU: '+String(window.__gpu||'?').replace(/ANGLE \(|\)$/g,'').slice(0,70);}else canvas.focus();
+  if(paused){updateSaveInfo();setMenuMsg('');const ri=renderer.info.render;$('perfInfo').innerHTML='⚙ 약 '+Math.round(1000/Math.max(8,DRS.ema))+'fps · 해상도 '+Math.round(curPR/DPR*100)+'% · 그리기 '+ri.calls+'회 · 삼각형 '+Math.round(ri.triangles/1000)+'k<br>🌍 월드 번호 '+WSEED+'<br>그래픽 '+(LOWQ?'낮음':'높음')+(IGPU?'(내장 감지)':'')+' · GPU: '+String(window.__gpu||'?').replace(/ANGLE \(|\)$/g,'').slice(0,70);}else canvas.focus();
 }
 $('tl').addEventListener('pointerdown',e=>{if(document.body.classList.contains('touch')){e.stopPropagation();$('tl').classList.toggle('open');}});
 $('menuBtn').addEventListener('pointerdown',e=>{e.stopPropagation();toggleMenu();});
@@ -3602,7 +3612,7 @@ $('reBtn').addEventListener('click',()=>{respawn();canvas.focus();});
 $('contBtn').addEventListener('click',()=>{$('win').classList.remove('show');});
 requestAnimationFrame(frame);
 // 디버그/테스트용
-window.__game={renderTalk,setTalk:(id,v)=>{talkId=id;talkV=v;},npcState,volCell,volInfo,volFlames,inVolc,gT,gWet,items,fires,lamps,trees,obstacles,chunks,deltas,buildNpc,vLay,qDef,qScore,DIFN,camera,terrainMat,OL_MAT,persona,personaIdx,finishQuest,startRbTemp,endRbTemp,makeSave,warpCost,IT,dk,qVil,applySave,get mapCx(){return mapCx;},get mapCz(){return mapCz;},projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
+window.__game={reseed,get WSEED(){return WSEED;},renderTalk,setTalk:(id,v)=>{talkId=id;talkV=v;},npcState,volCell,volInfo,volFlames,inVolc,gT,gWet,items,fires,lamps,trees,obstacles,chunks,deltas,buildNpc,vLay,qDef,qScore,DIFN,camera,terrainMat,OL_MAT,persona,personaIdx,finishQuest,startRbTemp,endRbTemp,makeSave,warpCost,IT,dk,qVil,applySave,get mapCx(){return mapCx;},get mapCz(){return mapCz;},projs,startAttack,gT,genSpecs,biome,baseF,waterMargin,h01,vils,vilCell,vilClosestTo,doWarp,interactNear,get nearT(){return nearT;},VIL_B,VIL_R,NPCS,VQ,vqDef,acceptQuest,turnInQuest,qDef,qCheck,qEvent,inVil,ensureVillages,spawnEnemy,addItem,addCampfire,SP,region,dmgMul,P,enemies,items,obstacles,trees,fires,cam,chunks,deltas,OBm,renderer,scene,leafPool,defeated,explored,gH,gWet,gT,region,SITES,SITES2,cellCompute,loadChunk,unloadChunk,
   start:()=>$('startBtn').click(),ENV,W,SLP,nightStash,startSleep,updateSleep,spawnGhost,onNightChange,isNightNow,updateEnv,newWeather,openMap,askWarp,confirmWarp,warpCost,get mapPins(){return mapPins;},rbCheck,spawnRainbow,eatEssence,essLvOf,changeForm,ignite,spawnEnemy,keys,hurtEnemy,gainXp,makeSave,applySave,newGame,tryPushCrate,addObstacle,pushable,getMid:()=>midBoss,lamps,updateProjs,inStartZone,SAFE_R,STARTV,START_GATE,get startG(){return startG;},arenaHold,holdArena,warpDest,spawnMidBoss,tickMidBoss,gH,topGround,updatePlayer,updateWorld,get pushState(){return {pushO:!!pushO,pushT};},get started(){return started;}};
 })();
 </script>
