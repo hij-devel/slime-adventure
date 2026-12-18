@@ -336,7 +336,7 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.48</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.49</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -2723,9 +2723,10 @@ function ensureVillages(){
 }
 function vilWp(){const V=vilClosestTo(P.x,P.z);if(!V)return null;const d=Math.hypot(P.x-V.x,P.z-V.z);if(d<VIL_B+3)return null;
   WP_NAME.vil=V.name;return {s:{x:V.x-.5,z:V.z-.5,y:V.y},lvl:1};}
-const VQ_CD=150000;
+const VQ_CD=0;
+const npcDone=(id,vk)=>(P.vq.done[dk(id,vk)]||0)>=VQ[id].length;
 const npcCd=(id,vk)=>Math.max(0,((P.vq.cd||{})[dk(id,vk)]||0)-Date.now());
-function npcState(id,vk){const a=VIL_ACT(id,vk);if(a)return a.ready?'ready':'active';return npcCd(id,vk)>0?'rest':'offer';}
+function npcState(id,vk){const a=VIL_ACT(id,vk);if(a)return a.ready?'ready':'active';return (npcCd(id,vk)>0||npcDone(id,vk))?'rest':'offer';}
 function updateVillage(dt){
   updateStartPlace(dt,performance.now()/1000);
   vilT-=dt;if(vilT<=0){vilT=.5;ensureVillages();}
@@ -2782,14 +2783,15 @@ function renderTalk(){
   if(act){const d=qDef(act.id),pr=qProg(act);
     if(act.ready){say=d.ok;h+=`<div class="irow"><div class="tx"><b>✅ ${d.ti} ${qDifTag(d)}</b><small>${qText(d)}</small><small>보상: ${qRewardText(d)}</small></div><button class="btn" data-turn="${id}">보상 받기</button></div>`;}
     else{say=d.ask;h+=`<div class="irow"><div class="tx"><b>⏳ ${d.ti} ${qDifTag(d)}</b><small>${qText(d)}</small><small>보상: ${qRewardText(d)}</small><div class="pbar"><i style="width:${pr/d.n*100}%"></i></div></div><div><b>${pr}/${d.n}</b></div></div>`;}
-  }else if(npcCd(id,vk)>0){say='지금은 부탁할 일이 없어요. 잠시 뒤에 다시 와 주세요! (약 '+Math.ceil(npcCd(id,vk)/60000)+'분 뒤)';
+  }else if(npcDone(id,vk)){say='이제 더 부탁할 일은 없구나. 자네 덕분에 모두 해결됐어. 정말 고맙네!';
+  }else if(npcCd(id,vk)>0){say='지금은 부탁할 일이 없어요. 잠시 뒤에 다시 와 주세요!';
   }else{const idx=P.vq.done[dk(id,vk)]||0,d=vqDef(id,idx,vk);say=idx===0?N.hello+'<br>'+d.ask:d.ask;
     h+=`<div class="irow"><div class="tx"><b>❗ ${d.ti} ${qDifTag(d)}</b><small>${qText(d)}</small><small>보상: ${qRewardText(d)}</small></div><button class="btn blue" data-acc="${id}">수락</button></div>`;}
   if(id==='merchant')h+=`<div class="irow"><div class="ic">🏪</div><div class="tx"><b>상점</b><small>물약과 장비를 사고팔 수 있어요</small></div><button class="btn gray" data-shop="1">상점 열기</button></div>`;
   h+=`<div class="sub" style="margin-top:6px">📍 ${talkV?talkV.name:''} · 완료한 의뢰: ${P.vq.done[dk(id,vk)]||0}개 (전체 ${P.qDone}개)</div>`;
   $('talkBody').innerHTML=`<div class="npcHead"><div class="npcFace" style="--c:${N.col}">${N.ic}</div><div class="bubble">${say}</div></div>`+h;
 }
-function acceptQuest(id){const vk=talkV?talkV.key:'0,0';if(VIL_ACT(id,vk)||npcCd(id,vk)>0)return;const idx=P.vq.done[dk(id,vk)]||0;P.quests.push({id:id+':'+idx+(vk==='0,0'?'':':'+vk),p:0,ready:false,hx:talkV?talkV.x:45.5,hz:talkV?talkV.z:.5});
+function acceptQuest(id){const vk=talkV?talkV.key:'0,0';if(VIL_ACT(id,vk)||npcCd(id,vk)>0||npcDone(id,vk))return;const idx=P.vq.done[dk(id,vk)]||0;P.quests.push({id:id+':'+idx+(vk==='0,0'?'':':'+vk),p:0,ready:false,hx:talkV?talkV.x:45.5,hz:talkV?talkV.z:.5});
   const d=qDef(P.quests[P.quests.length-1].id);toast('📜 의뢰 수락: ['+DIFN[d.dif].n+'] '+d.ti,3);sfx('pick');qCheck();refreshAll();renderTalk();}
 function turnInQuest(id){const a=VIL_ACT(id,talkV?talkV.key:'0,0');if(!a||!a.ready)return;finishQuest(a);renderTalk();}
 function finishQuest(a){const d=qDef(a.id),id=npcOf(a.id),vk=qVil(a.id);
