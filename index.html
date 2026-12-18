@@ -335,7 +335,7 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.45</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.46</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <div class="forms4">
@@ -426,7 +426,7 @@ if (!window.THREE) { document.body.insertAdjacentHTML('beforeend','<div style="p
 const CS = 16, WL = 3, GRAV = 30, REG = 64;
 const QSET=(()=>{let v='auto';try{v=new URLSearchParams(location.search).get('q')||localStorage.getItem('slimeQ')||'auto';}catch(_){}return v;})();
 const TOUCHDEV=('ontouchstart' in window)||(matchMedia&&matchMedia('(pointer:coarse)').matches);
-const IGPU=(()=>{try{const c=document.createElement('canvas'),g=c.getContext('webgl')||c.getContext('experimental-webgl');if(!g)return false;const x=g.getExtension('WEBGL_debug_renderer_info');const r=String(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER));const ls=g.getExtension('WEBGL_lose_context');if(ls)ls.loseContext();return /Intel|UHD|Iris|HD Graphics|Radeon\(TM\) Graphics|Radeon Graphics|Vega|Mali|Adreno|PowerVR|SwiftShader|llvmpipe|Microsoft Basic/i.test(r)&&!/RTX|GTX|Arc A|RX \d/i.test(r);}catch(_){return false;}})();
+const IGPU=(()=>{try{const c=document.createElement('canvas'),g=c.getContext('webgl')||c.getContext('experimental-webgl');if(!g)return false;const x=g.getExtension('WEBGL_debug_renderer_info');const r=String(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER));window.__gpu=r;const ls=g.getExtension('WEBGL_lose_context');if(ls)ls.loseContext();return /Intel|UHD|Iris|HD Graphics|Radeon\(TM\) Graphics|Radeon Graphics|Vega|Mali|Adreno|PowerVR|SwiftShader|llvmpipe|Microsoft Basic/i.test(r)&&!/RTX|GTX|Arc A|RX \d/i.test(r);}catch(_){return false;}})();
 const LOWQ=QSET==='low'||(QSET!=='high'&&(TOUCHDEV||IGPU||(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4));
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp = (a,b,t)=>a+(b-a)*t;
@@ -1976,7 +1976,7 @@ function updateSaveInfo(){
 function toggleMenu(force){
   if(!started||P.dead||$('title').classList.contains('show'))return;
   paused=force!==undefined?force:!paused;$('menu').classList.toggle('show',paused);
-  if(paused){updateSaveInfo();setMenuMsg('');const ri=renderer.info.render;$('perfInfo').textContent='⚙ 약 '+Math.round(1000/Math.max(8,DRS.ema))+'fps · 해상도 '+Math.round(curPR/DPR*100)+'% · 그리기 '+ri.calls+'회 · 삼각형 '+Math.round(ri.triangles/1000)+'k';}else canvas.focus();
+  if(paused){updateSaveInfo();setMenuMsg('');const ri=renderer.info.render;$('perfInfo').innerHTML='⚙ 약 '+Math.round(1000/Math.max(8,DRS.ema))+'fps · 해상도 '+Math.round(curPR/DPR*100)+'% · 그리기 '+ri.calls+'회 · 삼각형 '+Math.round(ri.triangles/1000)+'k<br>그래픽 '+(LOWQ?'낮음':'높음')+(IGPU?'(내장 감지)':'')+' · GPU: '+String(window.__gpu||'?').replace(/ANGLE \(|\)$/g,'').slice(0,70);}else canvas.focus();
 }
 $('tl').addEventListener('pointerdown',e=>{if(document.body.classList.contains('touch')){e.stopPropagation();$('tl').classList.toggle('open');}});
 $('menuBtn').addEventListener('pointerdown',e=>{e.stopPropagation();toggleMenu();});
