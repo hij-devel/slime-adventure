@@ -16,3 +16,7 @@
   `SLIME_KEYSTORE=<키스토어> SLIME_KS_PASS=<비밀번호> gradle assembleRelease` → `android/app/build/outputs/apk/release/app-release.apk` 를 `slime-adventure.apk` 로 복사.
 - 서명 키스토어는 저장소에 넣지 않았어요. 같은 키로 서명해야 기존 설치 위에 업데이트됩니다.
 - 시작 화면의 "안드로이드 앱 다운로드" 링크는 앱 안에서는 숨겨져요(User-Agent `SlimeAdventureApp`).
+
+### 앱 자동 업데이트
+- 앱 실행 시 `android/latest.json` 의 `versionCode` 를 확인해, 설치된 앱보다 높으면 업데이트 안내를 띄우고 `slime-adventure.apk` 를 내려받아 설치합니다. (게임 내용 자체는 웹 배포로 항상 최신)
+- 새 앱 버전을 낼 때: `android/app/build.gradle` 의 `versionCode/versionName` 올리기 → 같은 키로 서명해 빌드 → `slime-adventure.apk` 교체 → `android/latest.json` 의 `versionCode/versionName/notes` 갱신 후 푸시. `minVersionCode` 가 설치된 버전보다 크면 필수 업데이트(나중에 불가)로 표시됩니다.

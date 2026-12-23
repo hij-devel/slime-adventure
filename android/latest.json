@@ -1,0 +1,7 @@
+{
+  "versionCode": 3,
+  "versionName": "1.2",
+  "apk": "https://raw.githubusercontent.com/hij-devel/slime-adventure/main/slime-adventure.apk",
+  "minVersionCode": 0,
+  "notes": "앱 시작 시 자동 업데이트 확인 기능이 추가됐어요."
+}
