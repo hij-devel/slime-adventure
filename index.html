@@ -336,9 +336,10 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.52</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.53</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
+  <a id="apkLink" class="btn" href="https://raw.githubusercontent.com/hij-devel/slime-adventure/main/slime-adventure.apk" download="slime-adventure.apk" style="display:inline-block;text-decoration:none;margin:2px 0 6px;font-size:15px">📱 안드로이드 앱 다운로드 (APK)</a>
   <div class="forms4">
     <div><div class="cube" style="background:linear-gradient(#e8f8ff,#a9d8f0)"></div><b>슬라임</b><br>투명한 기본 모습<br>몸통박치기</div>
     <div><div class="cube" style="background:linear-gradient(#ff8a4a,#e0301a)"></div><b>불의 슬라임</b><br>나무상자·나뭇가지 태우기<br>불꽃 돌진 · 최강 공격</div>
@@ -3548,6 +3549,7 @@ function frame(now){
 applyFormVisual('basic');refreshQuest();refreshXp();applyEnvVisual();
 syncLoad(3);P.y=groundTop(P.x,P.z,P.r)+.05;cam.tx=P.x;cam.ty=P.y;cam.tz=P.z;
 function begin(){initAudio();$('title').classList.remove('show');started=true;canvas.focus();$('mSlots').style.display=curSlot?'':'none';}
+if(/SlimeAdventureApp/.test(navigator.userAgent))$('apkLink').style.display='none';
 $('startBtn').addEventListener('click',()=>{begin();toast('WASD로 이동 · Space로 점프! 반짝이는 빛기둥(정수)을 찾아 떠나요 ✨ 맵은 걸어갈수록 계속 넓어져요',5.5);});
 const _sv=readSave();
 if(_sv){const cb=$('contSave');cb.style.display='inline-block';cb.textContent='이어하기 (Lv.'+(_sv.P.level||1)+')';
