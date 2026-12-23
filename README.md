@@ -20,3 +20,8 @@
 ### 앱 자동 업데이트
 - 앱 실행 시 `android/latest.json` 의 `versionCode` 를 확인해, 설치된 앱보다 높으면 업데이트 안내를 띄우고 `slime-adventure.apk` 를 내려받아 설치합니다. (게임 내용 자체는 웹 배포로 항상 최신)
 - 새 앱 버전을 낼 때: `android/app/build.gradle` 의 `versionCode/versionName` 올리기 → 같은 키로 서명해 빌드 → `slime-adventure.apk` 교체 → `android/latest.json` 의 `versionCode/versionName/notes` 갱신 후 푸시. `minVersionCode` 가 설치된 버전보다 크면 필수 업데이트(나중에 불가)로 표시됩니다.
+
+## Windows 11 앱
+- `SlimeAdventure-Setup.exe`: 설치 프로그램 (관리자 권한 불필요, 사용자 폴더에 설치 + 바탕화면/시작 메뉴 바로가기). 서명되지 않은 설치 파일이라 처음 실행 시 SmartScreen 경고가 뜰 수 있어요 ("추가 정보" → "실행").
+- 소스: `windows/` (Electron). https://slime.akma.work 를 전용 창으로 열고, GPU 가속 옵션(D3D11, 고성능 GPU 우선)을 켜요. F11 전체화면, F5 새로고침. 게임 내용은 웹 배포만으로 항상 최신이에요.
+- 빌드: `cd windows && ./build.sh` (node, npm, `apt install nsis` 필요) → `windows/dist/SlimeAdventure-Setup.exe` 를 저장소 루트로 복사. 앱 버전을 올리면 `windows/latest.json` 의 `version` 도 올리세요 (앱이 시작할 때 확인해서 새 버전 안내).
