@@ -336,7 +336,7 @@ body.touch .btn::after{display:none}
   <div class="tb" id="tL">⟲</div><div class="tb" id="tR">⟳</div>
 </div>
 
-<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.53</div>
+<div id="title" class="ov show"><div class="card panel"><div id="verTag">v1.54</div>
   <h1>🟢 슬라임 어드벤처</h1>
   <p>네모난 블록 세계의 숲과 강을 누비며, 정수를 먹고 변신해 동물 보스들을 물리치세요!</p>
   <a id="apkLink" class="btn" href="https://raw.githubusercontent.com/hij-devel/slime-adventure/main/slime-adventure.apk" download="slime-adventure.apk" style="display:inline-block;text-decoration:none;margin:2px 0 6px;font-size:15px">📱 안드로이드 앱 다운로드 (APK)</a>
@@ -415,7 +415,7 @@ body.touch .btn::after{display:none}
   <div class="row"><button class="btn sm" id="mSave">💾 저장</button><button class="btn sm blue" id="mLoad">📂 불러오기</button></div>
   <p id="menuMsg"></p>
   <div class="row"><button class="btn sm" id="mResume">▶ 계속하기</button><button class="btn sm red" id="mNew">🗑 새로 시작</button></div>
-  <div class="row"><button class="btn sm gray" id="mSlots" style="display:none">🗂 슬롯 선택 화면으로</button></div>
+  <div class="row"><button class="btn sm gray" id="mSlots" style="display:none">🗂 슬롯 선택 화면으로</button><button class="btn sm red" id="mQuit" type="button">🚪 게임 종료</button></div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -2025,6 +2025,12 @@ function toggleMenu(force){
 $('tl').addEventListener('pointerdown',e=>{if(document.body.classList.contains('touch')){e.stopPropagation();$('tl').classList.toggle('open');}});
 $('menuBtn').addEventListener('pointerdown',e=>{e.stopPropagation();toggleMenu();});
 $('mResume').addEventListener('click',()=>toggleMenu(false));
+let quitArm=0;
+$('mQuit').addEventListener('click',()=>{const now=Date.now();if(now-quitArm>3500){quitArm=now;$('mQuit').textContent='저장하고 종료? 한 번 더!';return;}
+  quitArm=0;$('mQuit').textContent='🚪 게임 종료';try{autosave();}catch(_){}
+  if(window.SlimeApp&&SlimeApp.exit){setTimeout(()=>SlimeApp.exit(),350);return;}
+  setMenuMsg('💾 저장했어요. 게임을 종료합니다…');setTimeout(()=>{try{window.close();}catch(_){}
+    setTimeout(()=>{setMenuMsg('브라우저 탭/창을 직접 닫아 주세요. (앱은 설치한 최신 APK에서 바로 종료돼요)');},400);},350);});
 $('mSave').addEventListener('click',manualSave);
 $('mLoad').addEventListener('click',async()=>{
   if(curSlot){try{const s=await api('GET','/slots/'+curSlot);applySave(s);toggleMenu(false);toast('📂 슬롯 '+curSlot+'을(를) 불러왔어요!');}catch(e){setMenuMsg('⚠️ '+e.message);}return;}
